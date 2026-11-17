@@ -10,7 +10,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run",
-    "gen:vectors": "node scripts/gen-vectors.ts"
+    "gen:vectors": "node scripts/gen-vectors.ts",
+    "bench": "node scripts/bench.ts"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0"

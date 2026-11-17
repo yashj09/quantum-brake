@@ -104,7 +104,6 @@ export function sign(state: LmsState, q: number, message: Uint8Array): Uint8Arra
   })
 }
 
-/** The lowest leaf at or after `localNext` that the chain has not seen, or null when the key is spent. */
 export function chooseLeaf(localNext: number, usedOnChain: (q: number) => boolean): number | null {
   for (let q = Math.max(0, localNext); q < LEAVES; q++) {
     if (!usedOnChain(q)) return q
