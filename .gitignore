@@ -1,0 +1,23 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.vault.json
+*.keystore
+*.pem
+
+# node
+node_modules/
+dist/
+.vercel/
+*.tsbuildinfo
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# os and editors
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,15 @@
+{
+  "name": "quantum-brake",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:contracts": "cd contracts && forge build",
+    "test:contracts": "cd contracts && forge test",
+    "check:shanghai": "pnpm build:contracts && bash scripts/check-shanghai.sh contracts/out",
+    "test": "pnpm -r --if-present test"
+  }
+}

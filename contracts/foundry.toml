@@ -1,0 +1,19 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib"]
+solc = "0.8.28"
+# Aevum runs a Shanghai-level EVM: TSTORE, TLOAD, MCOPY and BLOBBASEFEE are invalid opcodes there.
+evm_version = "shanghai"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 256
+depth = 64
