@@ -46,7 +46,7 @@ function coef(S: Uint8Array, i: number): number {
   return (S[(i * W) >> 3] >> (8 - (W * (i % (8 / W)) + W))) & MAX_DIGIT
 }
 
-function messageDigits(I: Uint8Array, q: number, C: Uint8Array, message: Uint8Array): number[] {
+export function messageDigits(I: Uint8Array, q: number, C: Uint8Array, message: Uint8Array): number[] {
   const Q = hash(I, u32str(q), u16str(D_MESG), C, message)
   let sum = 0
   for (let i = 0; i < (N * 8) / W; i++) sum += MAX_DIGIT - coef(Q, i)

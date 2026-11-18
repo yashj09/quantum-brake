@@ -9,6 +9,7 @@ RFC 8554 Leighton-Micali signatures (LMS) for one parameter set: `LMS_SHA256_M32
 | `generateKey(opts?)` | Returns `{ publicKey, state }`. `opts.seed` (32 bytes) and `opts.I` (16 bytes) default to `crypto.getRandomValues`. `opts.onProgress(doneLeaves)` runs after each of the 1,024 leaves. |
 | `sign(state, q, message)` | Returns a 2,508-byte signature from leaf `q`. Does not change `state`. Throws `RangeError` when `q` is not an integer in 0..1023. |
 | `verify(publicKey, message, signature)` | Returns `{ valid: true, q }` or `{ valid: false, q: null }`. Never throws on malformed bytes. |
+| `messageDigits(I, q, C, message)` | Returns the 67 Winternitz digits `a_i` that sign and verify use. Verification makes Σ(15 − a_i) chain hashes, which sets its on-chain gas. |
 | `chooseLeaf(localNext, usedOnChain)` | Returns the lowest `q >= localNext` for which `usedOnChain(q)` is false, or `null` when no leaf is left. |
 | `encodePublicKey`, `decodePublicKey`, `encodeSignature`, `decodeSignature` | Convert between bytes and `{ I, root }` or `{ q, C, y, path }`. A decoder returns `null` for a wrong length, a wrong type code, or `q >= 1024`. |
 
@@ -67,5 +68,6 @@ The fixtures live in `contracts/test/vectors/`, so the Foundry verifier tests re
 | `pyhsslms.json` | 20 signatures from pyhsslms 2.0.0, leaves 0 to 1023 | `tools/vectors/.venv/bin/python -I tools/vectors/gen_pyhsslms.py` |
 | `ts-signer.json` | 20 signatures from this package with a fixed seed and `I` | `pnpm --filter @quantum-brake/lms gen:vectors` |
 | `negative.json` | 48 invalid cases derived from the TC2 and TS leaf-1023 vectors | `pnpm --filter @quantum-brake/lms gen:vectors` |
+| `worst-case.json` | The TS-key signature at leaf 42 whose 32-byte message, out of 2^24 candidates, needs the most chain steps to verify. Adds a `chainSteps` field. See `docs/gas.md`. | `pnpm --filter @quantum-brake/lms grind:worst-case` |
 
 To set up the pyhsslms environment, run `python3 -m venv tools/vectors/.venv` and then `tools/vectors/.venv/bin/pip install -r tools/vectors/requirements.txt`. `tools/vectors/check_pyhsslms.py` compares pyhsslms's verdict with `valid` on every fixture. It agrees on all except four negatives, where pyhsslms 2.0.0 accepts input that RFC 8554 rejects: a public key with trailing bytes (Algorithm 6, step 2d) and a public key whose OTS type differs from the signature's (Algorithm 6a, step 2c).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { verify } from '../src/index.ts'
-import { loadVectors } from './vectors.ts'
+import { messageDigits, verify } from '../src/index.ts'
+import { loadJson, loadVectors } from './vectors.ts'
 
 describe.each(['pyhsslms.json', 'ts-signer.json'])('%s', (file) => {
   const vectors = loadVectors(file)
@@ -28,5 +28,19 @@ describe('negative.json', () => {
 
   it.each(negatives.map((v) => [v.name, v] as const))('%s is rejected without throwing', (_, v) => {
     expect(verify(v.publicKey, v.message, v.signature)).toEqual({ valid: false, q: null })
+  })
+})
+
+describe('worst-case.json', () => {
+  const [v] = loadVectors('worst-case.json')
+  const { chainSteps } = (loadJson('worst-case.json') as [{ chainSteps: number }])[0]
+
+  it('verifies with its leaf', () => {
+    expect(verify(v.publicKey, v.message, v.signature)).toEqual({ valid: true, q: v.q })
+  })
+
+  it('records the chain steps that verification makes', () => {
+    const digits = messageDigits(v.publicKey.subarray(8, 24), v.q, v.signature.subarray(8, 40), v.message)
+    expect(digits.reduce((sum, a) => sum + 15 - a, 0)).toBe(chainSteps)
   })
 })

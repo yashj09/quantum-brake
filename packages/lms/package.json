@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run",
     "gen:vectors": "node scripts/gen-vectors.ts",
-    "bench": "node scripts/bench.ts"
+    "bench": "node scripts/bench.ts",
+    "grind:worst-case": "node scripts/grind-worst-case.ts"
   },
   "dependencies": {
     "@noble/hashes": "2.4.0"

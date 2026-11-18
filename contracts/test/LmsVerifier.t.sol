@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, console} from "forge-std/Test.sol";
 import {LmsVerifier} from "../src/LmsVerifier.sol";
 
 struct Vector {
@@ -55,6 +55,40 @@ contract LmsVerifierTest is Test {
 
     function test_tsSignerVectorsVerify() public view {
         assertVerifiesAll("ts-signer.json");
+    }
+
+    function test_worstCaseVectorVerifies() public view {
+        assertVerifiesAll("worst-case.json");
+    }
+
+    /// Spike A gate: the costliest signature found must verify in at most 400,000 gas of execution.
+    function test_verifyGasStaysWithinTheSpikeABudget() public view {
+        Vector[] memory pyhsslms = load("pyhsslms.json");
+        Vector[] memory ts = load("ts-signer.json");
+        uint256[] memory gas = new uint256[](pyhsslms.length + ts.length);
+        for (uint256 k = 0; k < pyhsslms.length; k++) {
+            gas[k] = verifyGas(pyhsslms[k]);
+        }
+        for (uint256 k = 0; k < ts.length; k++) {
+            gas[pyhsslms.length + k] = verifyGas(ts[k]);
+        }
+        sort(gas);
+        uint256 median = (gas[gas.length / 2 - 1] + gas[gas.length / 2]) / 2;
+
+        Vector memory worst = load("worst-case.json")[0];
+        uint256 worstGas = verifyGas(worst);
+        bytes memory callData = abi.encodeCall(LmsVerifier.verify, (worst.publicKey, worst.message, worst.signature));
+
+        console.log("valid vectors", gas.length);
+        console.log("execution gas min", gas[0]);
+        console.log("execution gas median", median);
+        console.log("execution gas max", gas[gas.length - 1]);
+        console.log("execution gas worst case", worstGas);
+        console.log("calldata gas, public key + signature", calldataGas(bytes.concat(worst.publicKey, worst.signature)));
+        console.log("calldata gas, verify() call", calldataGas(callData), callData.length);
+
+        assertGe(worstGas, gas[gas.length - 1], "the worst-case vector should cost the most");
+        assertLe(worstGas, 400_000, "Spike A gate");
     }
 
     function test_negativeVectorsAreRejected() public view {
@@ -118,6 +152,26 @@ contract LmsVerifierTest is Test {
 
     function test_schemeIsAFixedTag() public view {
         assertEq(verifier.scheme(), bytes32("LMS_SHA256_M32_H10/LMOTS_N32_W4"));
+    }
+
+    function verifyGas(Vector memory v) internal view returns (uint256) {
+        (bool valid,) = verifier.verify(v.publicKey, v.message, v.signature);
+        assertTrue(valid, v.name);
+        return vm.lastFrameGas().gasTotalUsed;
+    }
+
+    function calldataGas(bytes memory data) internal pure returns (uint256 total) {
+        for (uint256 k = 0; k < data.length; k++) {
+            total += data[k] == 0 ? 4 : 16;
+        }
+    }
+
+    function sort(uint256[] memory xs) internal pure {
+        for (uint256 k = 1; k < xs.length; k++) {
+            for (uint256 m = k; m > 0 && xs[m - 1] > xs[m]; m--) {
+                (xs[m - 1], xs[m]) = (xs[m], xs[m - 1]);
+            }
+        }
     }
 
     function randomBytes(bytes32 seed, uint256 length) internal pure returns (bytes memory out) {
