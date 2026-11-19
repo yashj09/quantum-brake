@@ -4,6 +4,11 @@ test = "test"
 script = "script"
 out = "out"
 libs = ["lib"]
+remappings = [
+  "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+  "account-abstraction/=lib/account-abstraction/contracts/",
+  "forge-std/=lib/forge-std/src/",
+]
 solc = "0.8.28"
 # Aevum runs a Shanghai-level EVM: TSTORE, TLOAD, MCOPY and BLOBBASEFEE are invalid opcodes there.
 evm_version = "shanghai"
