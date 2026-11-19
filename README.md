@@ -25,6 +25,7 @@ Requirements: Node 22 or later, pnpm, Foundry, gitleaks.
 ```sh
 git clone --recurse-submodules <repo-url> && cd quantum-brake
 git config core.hooksPath .githooks   # gitleaks runs before every commit
+pnpm install                          # the end-to-end contract tests sign with packages/lms
 pnpm build:contracts
 pnpm check:shanghai
 pnpm test:contracts

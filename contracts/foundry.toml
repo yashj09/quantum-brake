@@ -20,6 +20,11 @@ bytecode_hash = "none"
 cbor_metadata = false
 fs_permissions = [{ access = "read", path = "./test/vectors" }]
 
+# The end-to-end tests sign with packages/lms through vm.ffi, so only they get shell access: FOUNDRY_PROFILE=ffi forge test
+[profile.ffi]
+test = "test-ffi"
+ffi = true
+
 [fuzz]
 runs = 256
 

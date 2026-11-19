@@ -13,12 +13,22 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+      # The end-to-end tests sign with packages/lms through vm.ffi, so they need Node and the workspace installed.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
       - name: Build
         run: cd contracts && forge build --sizes
       - name: Shanghai opcode gate
         run: bash scripts/check-shanghai.sh contracts/out
       - name: Test
         run: cd contracts && forge test -vvv
+      - name: End-to-end tests with LMS signatures
+        run: cd contracts && FOUNDRY_PROFILE=ffi forge test -vvv
 
   node:
     runs-on: ubuntu-latest

@@ -28,6 +28,7 @@ abstract contract BrakeAccountTestBase is Test {
     address shopB = makeAddr("bookshop");
 
     function deployAccount(IPqVerifier verifier, bytes memory ownerPublicKey) internal {
+        vm.deal(bundler, 1 ether);
         entryPoint = new EntryPoint();
         factory = new BrakeAccountFactory(entryPoint, token, verifier);
         account = factory.createAccount(keccak256(ownerPublicKey), safe, bytes32(0));
