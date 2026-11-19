@@ -53,4 +53,38 @@ On 2026-11-19 the node (`cdk-erigon/2.0-qday-v2.61.19`) returned `valid = true, 
 
 ## Not counted here
 
-The account adds its own cost on top: decoding the owner signature, the call to the verifier, the leaf bitmap update, and the ERC-4337 EntryPoint overhead. Those belong to `BrakeAccount` and will be measured there.
+The account adds its own cost on top: decoding the owner signature, the call to the verifier, the leaf bitmap update, and the ERC-4337 EntryPoint overhead. The next section measures them.
+
+## A full owner UserOp costs about 438,000 gas
+
+One owner-lane UserOp calls `setAllowance` with two shops. It goes through a real EntryPoint v0.7 `handleOps`, with a genuine LMS signature from leaf 0 over the real `userOpHash`. The whole transaction uses 440,595 gas before refunds and 437,795 after the 2,800 gas refund.
+
+| Part | Gas |
+|---|---|
+| Transaction base | 21,000 |
+| Calldata of the `handleOps` call | 46,184 |
+| `validateUserOp`, inside the account | 213,771 |
+| of which `LmsVerifier.verify` | 174,938 |
+| of which the account's own work | 38,833 |
+| `setAllowance`, inside the account | 97,340 |
+| EntryPoint, everything else | 62,300 |
+| **Total before refunds** | **440,595** |
+
+The EntryPoint's `UserOperationEvent` reports `actualGasUsed = 418,276`. That figure is what the account pays: the 60,000 `preVerificationGas` the test sets, the gas metered inside `handleOps`, and the 10% penalty on unused `callGasLimit`. It is not the transaction's gas.
+
+## What sets these numbers
+
+- **LMS verification.** This signature makes 525 chain steps, close to the mean of 506 from the grind. The fit above predicts 174,995 gas for 525 steps, and the measurement is 174,938. The worst-case signature costs 49,890 more, so a worst-case owner UserOp would cost about 490,000 gas before refunds (inferred, not measured).
+- **The account's own validation work.** Most of the 38,833 gas is storage: 22,100 for the first write to a bitmap word, 2,900 to update the slot that holds the verifier, epoch and used count, 4,200 for two cold reads, and 2,600 for the cold call to the verifier (inferred from the EIP-2929 and EIP-2200 prices). The rest decodes the signature, hashes the public key and emits `OwnerKeyUsed`.
+- **`setAllowance`.** This is a first-time write. Two allowance slots and two shop slots go from zero to nonzero at 22,100 each, 88,400 in all, plus three events. Changing an allowance that already exists writes nonzero to nonzero at 5,000 per slot, so it costs much less (inferred).
+- **EntryPoint.** The largest parts are the first nonce in the owner lane's nonce key (22,100), the deposit update, the cold call into the account, the reentrancy guard, and the fee payment to the bundler. The test bundler holds a balance, as a real one does. A beneficiary with no balance adds 25,000 gas for account creation.
+- **Calldata.** The owner signature is 2,567 bytes (lane byte, key length, 56-byte key, 2,508-byte LMS signature), and almost every byte is nonzero.
+
+Two limits for the SDK follow from this (inferred). First, `preVerificationGas` must cover at least the 21,000 base and the calldata, about 67,000 gas for this op, because the EntryPoint does not meter them. The test's 60,000 is too low for a real bundler. Second, a `verificationGasLimit` of 500,000 leaves room for the worst case: the account needs 213,771 + 49,890 = 263,661, and the EntryPoint's own validation work (the nonce write, the deposit update, and the hash) adds roughly 30,000 to 35,000.
+
+## How it was measured
+
+- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_ownerUserOpGas -vv`. Two runs gave identical numbers, because the signature is deterministic.
+- Each part is a separate top-level call from one state snapshot. With Foundry's `isolate = true`, each such call runs as its own transaction with cold state, and `vm.lastFrameGas().gasTotalUsed` includes the 21,000 base and the calldata. The test subtracts both to get the gas inside the account. `LmsVerifier.verify` is a static call, which is not isolated, so its frame gas is execution only.
+- Calldata gas is 16 per nonzero byte and 4 per zero byte, counted over the ABI-encoded `handleOps` call.
+- Tooling: forge 1.8.7, solc 0.8.28, optimizer on with 200 runs, `evm_version = "shanghai"`, account-abstraction v0.7.0.
