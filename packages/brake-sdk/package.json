@@ -1,0 +1,25 @@
+{
+  "name": "@quantum-brake/brake-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "gen:abi": "node scripts/gen-abi.ts"
+  },
+  "dependencies": {
+    "@quantum-brake/lms": "workspace:*",
+    "viem": "2.57.14"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

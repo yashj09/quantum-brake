@@ -25,6 +25,8 @@ jobs:
         run: cd contracts && forge build --sizes
       - name: Shanghai opcode gate
         run: bash scripts/check-shanghai.sh contracts/out
+      - name: SDK ABIs match the build
+        run: node packages/brake-sdk/scripts/gen-abi.ts --check
       - name: Test
         run: cd contracts && forge test -vvv
       - name: End-to-end tests with LMS signatures

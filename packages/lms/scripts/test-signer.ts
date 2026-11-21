@@ -1,14 +1,12 @@
-// Signs for the Foundry end-to-end tests through vm.ffi. The key comes from a fixed public test seed, so it is not a secret.
+// Signs for the Foundry end-to-end tests through vm.ffi with the public test key from test-key.ts.
 //   node scripts/test-signer.ts public-key        prints the 56-byte public key as 0x hex
 //   node scripts/test-signer.ts sign <q> <0xhex>  prints the 2,508-byte signature of the message from leaf q
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { generateKey, sign } from '../src/index.ts'
-
-const SEED = new TextEncoder().encode('quantum-brake owner test key 001')
-const I = new TextEncoder().encode('qb-owner-test-01')
+import { sign } from '../src/index.ts'
+import { testKey } from './test-key.ts'
 
 const [command, qArg, messageArg] = process.argv.slice(2)
-const { publicKey, state } = generateKey({ seed: SEED, I })
+const { publicKey, state } = testKey()
 
 function output(): Uint8Array {
   if (command === 'public-key') return publicKey
