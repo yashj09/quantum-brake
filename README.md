@@ -39,4 +39,4 @@ The author built Qrypt, a post-quantum wallet for a person, at ETHGlobal Mumbai 
 
 ## License
 
-MIT
+MIT, except the files that build on eth-infinitism `account-abstraction` (`BrakeAccount`, `BrakeAccountFactory` and their tests). Those inherit its GPL-3.0 licence, and each file says so in its SPDX header. The LMS verifier and the TypeScript packages stay MIT.
