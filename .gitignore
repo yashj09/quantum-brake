@@ -17,6 +17,9 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/
 
+# anvil fork runs; only deployments/<chainId>.json from a real chain is committed
+deployments/fork/
+
 # os and editors
 .DS_Store
 .idea/

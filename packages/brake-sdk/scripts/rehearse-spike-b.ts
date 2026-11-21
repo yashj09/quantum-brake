@@ -1,0 +1,237 @@
+// Spike B: deploy, create an account for the public LMS test key, submit one owner-lane setAllowance UserOp signed
+// with packages/lms, check its events and leaf, and check that replaying its signature is refused.
+//   node scripts/rehearse-spike-b.ts                         on a fresh anvil fork of Aevum, SUBMIT_MODE=self
+//   node scripts/rehearse-spike-b.ts --live --account <name> on the chain at RPC_URL; see docs/runbook.md
+import { spawn, spawnSync } from 'node:child_process'
+import { chooseLeaf, sign } from '@quantum-brake/lms'
+import { testKey } from '@quantum-brake/lms/test-key'
+import {
+  type Address,
+  BaseError,
+  bytesToHex,
+  ContractFunctionRevertedError,
+  createPublicClient,
+  createWalletClient,
+  decodeErrorResult,
+  encodeFunctionData,
+  encodePacked,
+  formatEther,
+  type Hash,
+  type Hex,
+  hexToBytes,
+  http,
+  isAddressEqual,
+  keccak256,
+  parseEther,
+  parseEventLogs,
+  slice,
+  zeroHash,
+} from 'viem'
+import { mnemonicToAccount, privateKeyToAccount } from 'viem/accounts'
+import {
+  createBundlerClient,
+  entryPoint07Abi,
+  entryPoint07Address,
+  toPackedUserOperation,
+} from 'viem/account-abstraction'
+import { estimateGas, readContract, simulateContract } from 'viem/actions'
+import { brakeAccountAbi, brakeAccountFactoryAbi } from '../src/abi.ts'
+import { AEVUM_BUNDLER_URL, aevum } from '../src/chain.ts'
+import { toOwnerAccount } from '../src/owner-account.ts'
+import { type Submitter, type SubmitMode, submitOwnerCall } from '../src/submit.ts'
+import { deployContracts } from './deploy.ts'
+
+const live = process.argv.includes('--live')
+const accountName = process.argv[process.argv.indexOf('--account') + 1]
+const mode = (process.env.SUBMIT_MODE ?? (live ? 'bundler' : 'self')) as SubmitMode
+if (mode !== 'bundler' && mode !== 'self') throw new Error(`SUBMIT_MODE must be bundler or self, not ${mode}`)
+if (!live && mode === 'bundler') throw new Error('SUBMIT_MODE=bundler needs --live: the fork has no bundler')
+if (live && (!process.argv.includes('--account') || !accountName)) throw new Error('--live needs --account <keystore>')
+
+const DEPOSIT = parseEther('0.005')
+const anvilAccount = (addressIndex: number) =>
+  mnemonicToAccount('test test test test test test test test test test test junk', { addressIndex })
+const anvilKey = (addressIndex: number) => bytesToHex(anvilAccount(addressIndex).getHdKey().privateKey!)
+
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new Error(`FAILED: ${message}`)
+  console.log(`ok   ${message}`)
+}
+
+async function startFork() {
+  const port = process.env.ANVIL_PORT ?? '8645'
+  const forkUrl = process.env.FORK_URL ?? aevum.rpcUrls.default.http[0]
+  const rpcUrl = `http://127.0.0.1:${port}`
+  const probe = createPublicClient({ transport: http(rpcUrl, { retryCount: 0 }) })
+  const clientVersion = () => probe.request({ method: 'web3_clientVersion' }).catch(() => undefined)
+  if (await clientVersion()) throw new Error(`port ${port} is taken; set ANVIL_PORT`)
+  const anvil = spawn('anvil', ['--fork-url', forkUrl, '--port', port, '--silent'], { stdio: 'inherit' })
+  process.on('exit', () => anvil.kill())
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (anvil.exitCode !== null) throw new Error(`anvil exited with ${anvil.exitCode}`)
+    if ((await clientVersion())?.startsWith('anvil/')) return rpcUrl
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`anvil did not start on ${rpcUrl}`)
+}
+
+const rpcUrl = live ? (process.env.RPC_URL ?? aevum.rpcUrls.default.http[0]) : await startFork()
+const signerArgs = live ? ['--account', accountName!] : ['--private-key', anvilKey(0)]
+const safe = (process.env.SAFE ?? (live ? undefined : anvilAccount(2).address)) as Address | undefined
+if (!safe) throw new Error('--live needs SAFE=<the safe address the account sweeps to>')
+const client = createPublicClient({ chain: aevum, transport: http(rpcUrl) })
+console.log(`chain ${rpcUrl} (${live ? 'live' : 'anvil fork'}), SUBMIT_MODE=${mode}`)
+
+function cast(args: string[]): { transactionHash: Hash; gasUsed: bigint } {
+  const run = spawnSync('cast', [...args, '--rpc-url', rpcUrl, '--json', ...signerArgs], {
+    stdio: ['inherit', 'pipe', 'inherit'],
+    encoding: 'utf8',
+  })
+  if (run.status !== 0) throw new Error(`cast ${args[0]} ${args[1]} exited with ${run.status}`)
+  const receipt = JSON.parse(run.stdout)
+  if (receipt.status !== '0x1') throw new Error(`transaction ${receipt.transactionHash} reverted`)
+  return { transactionHash: receipt.transactionHash, gasUsed: BigInt(receipt.gasUsed) }
+}
+
+const deployment = await deployContracts(['--rpc-url', rpcUrl, ...signerArgs])
+const factory = deployment.record.contracts.BrakeAccountFactory.address
+const verifier = deployment.record.contracts.LmsVerifier.address
+console.log(`deploy: ${deployment.gasUsed} gas, record ${deployment.path}`)
+
+const key = testKey()
+const publicKey = bytesToHex(key.publicKey)
+const keyHash = keccak256(publicKey)
+const address = await readContract(client, {
+  abi: brakeAccountFactoryAbi,
+  address: factory,
+  functionName: 'getAddress',
+  args: [keyHash, safe, zeroHash],
+})
+if (await client.getCode({ address })) {
+  console.log(`account ${address} already exists`)
+} else {
+  const created = cast(['send', factory, 'createAccount(bytes32,address,bytes32)', keyHash, safe, zeroHash])
+  console.log(`account ${address} created in ${created.transactionHash}: ${created.gasUsed} gas`)
+}
+const deposit = await readContract(client, {
+  abi: entryPoint07Abi,
+  address: entryPoint07Address,
+  functionName: 'balanceOf',
+  args: [address],
+})
+if (deposit < DEPOSIT) {
+  const funded = cast(['send', entryPoint07Address, 'depositTo(address)', address, '--value', `${DEPOSIT - deposit}`])
+  console.log(`deposit topped up to ${formatEther(DEPOSIT)} in ${funded.transactionHash}: ${funded.gasUsed} gas`)
+}
+
+// The test key's seed is public, so reusing one of its leaves leaks nothing that is not already known.
+let q: number | undefined
+async function signLms(userOpHash: Hash): Promise<Hex> {
+  const bitmap = await readContract(client, { abi: brakeAccountAbi, address, functionName: 'leafBitmap' })
+  const leaf = chooseLeaf(0, (i) => ((bitmap[i >> 8]! >> BigInt(i & 255)) & 1n) === 1n)
+  if (leaf === null) throw new Error('every leaf of the test key is used in this epoch')
+  q = leaf
+  return bytesToHex(sign(key.state, leaf, hexToBytes(userOpHash)))
+}
+const account = await toOwnerAccount({ client, address, publicKey, signLms })
+
+const relayerKey = (live ? process.env.RELAYER_PRIVATE_KEY : anvilKey(1)) as Hex | undefined
+let submitter: Submitter
+if (mode === 'self') {
+  if (!relayerKey) throw new Error('SUBMIT_MODE=self on --live needs RELAYER_PRIVATE_KEY')
+  submitter = {
+    mode,
+    relayer: createWalletClient({ account: privateKeyToAccount(relayerKey), chain: aevum, transport: http(rpcUrl) }),
+  }
+} else {
+  submitter = {
+    mode,
+    bundler: createBundlerClient({ client, transport: http(process.env.BUNDLER_URL ?? AEVUM_BUNDLER_URL) }),
+  }
+}
+
+const shops: Address[] = ['0x000000000000000000000000000000000000c0ff', '0x000000000000000000000000000000000000b00c']
+const allowance = {
+  sessionKey: '0x00000000000000000000000000000000000a9e47',
+  validUntil: 1_800_000_000,
+  perPaymentCap: 5_000_000n,
+  dailyCap: 20_000_000n,
+  maxBlockedPerDay: 3,
+} as const
+const data = encodeFunctionData({ abi: brakeAccountAbi, functionName: 'setAllowance', args: [allowance, shops, []] })
+const result = await submitOwnerCall({ client, account, data, submitter })
+const { userOperation } = result
+
+check(result.success, 'the owner UserOp executed (UserOperationEvent.success)')
+const accountEvents = parseEventLogs({
+  abi: brakeAccountAbi,
+  logs: result.receipt.logs.filter((log) => isAddressEqual(log.address, address)),
+})
+check(
+  accountEvents.some((event) => event.eventName === 'AllowanceSet'),
+  'AllowanceSet was emitted',
+)
+const keyUsed = accountEvents.find((event) => event.eventName === 'OwnerKeyUsed')
+check(keyUsed && q !== undefined && keyUsed.args.q === BigInt(q), `OwnerKeyUsed was emitted for leaf ${q}`)
+check(
+  await readContract(client, { abi: brakeAccountAbi, address, functionName: 'isLeafUsed', args: [BigInt(q!)] }),
+  `isLeafUsed(${q}) is true`,
+)
+const entryPointHash = await readContract(client, {
+  abi: entryPoint07Abi,
+  address: entryPoint07Address,
+  functionName: 'getUserOpHash',
+  args: [toPackedUserOperation(userOperation)],
+})
+check(entryPointHash === result.userOpHash, 'the SDK userOpHash equals EntryPoint.getUserOpHash')
+
+const replayError = await simulateContract(client, {
+  account: address,
+  abi: entryPoint07Abi,
+  address: entryPoint07Address,
+  functionName: 'handleOps',
+  args: [[toPackedUserOperation(userOperation)], address],
+}).then(
+  () => undefined,
+  (error: BaseError) => error.walk((cause) => cause instanceof ContractFunctionRevertedError),
+)
+check(replayError instanceof ContractFunctionRevertedError, 'replaying the signed UserOp reverts handleOps')
+const [, reason, inner] = replayError.data?.args ?? []
+const refusal =
+  replayError.data?.errorName === 'FailedOpWithRevert'
+    ? decodeErrorResult({ abi: brakeAccountAbi, data: inner as Hex })
+    : undefined
+check(
+  reason === 'AA23 reverted' && refusal?.errorName === 'LeafUsed' && refusal.args[0] === BigInt(q!),
+  `the replay is refused with FailedOpWithRevert(0, "AA23 reverted", LeafUsed(${q}))`,
+)
+
+const lmsSignature = slice(userOperation.signature, 59)
+const verifyGas = (signature: Hex) =>
+  estimateGas(client, {
+    to: verifier,
+    data: encodeFunctionData({
+      abi: [
+        {
+          type: 'function',
+          name: 'verify',
+          stateMutability: 'view',
+          inputs: [{ type: 'bytes' }, { type: 'bytes' }, { type: 'bytes' }],
+          outputs: [{ type: 'bool' }, { type: 'uint256' }],
+        },
+      ],
+      functionName: 'verify',
+      args: [publicKey, encodePacked(['bytes32'], [result.userOpHash]), signature],
+    }),
+  })
+const stubLms = slice(await account.getStubSignature(), 59)
+
+console.log(`
+userOpHash            ${result.userOpHash}
+handleOps tx          ${result.transactionHash} (block ${result.receipt.blockNumber})
+handleOps gas used    ${result.receipt.gasUsed}
+UserOp actualGasUsed  ${result.actualGasUsed}, actualGasCost ${formatEther(result.actualGasCost)} tQDAY
+UserOp gas limits     verification ${userOperation.verificationGasLimit}, call ${userOperation.callGasLimit}, preVerification ${userOperation.preVerificationGas}
+UserOp fees           maxFee ${userOperation.maxFeePerGas}, maxPriority ${userOperation.maxPriorityFeePerGas} wei
+verify() estimateGas   real signature ${await verifyGas(lmsSignature)}, stub ${await verifyGas(stubLms)}`)
+process.exit(0)

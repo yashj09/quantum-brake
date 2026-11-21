@@ -29,9 +29,13 @@ pnpm install                          # the end-to-end contract tests sign with 
 pnpm build:contracts
 pnpm check:shanghai
 pnpm test:contracts
+pnpm test                             # TypeScript packages, offline
+pnpm rehearse:spike-b                 # anvil fork of Aevum: deploy, one LMS-signed owner UserOp, replay refused
 ```
 
 Copy `.env.example` to `.env` for local secrets. `.env` is ignored by git.
+
+To deploy to Aevum and run Spike B, follow [docs/runbook.md](docs/runbook.md).
 
 ## Prior work
 
@@ -39,4 +43,4 @@ The author built Qrypt, a post-quantum wallet for a person, at ETHGlobal Mumbai 
 
 ## License
 
-MIT, except the files that build on eth-infinitism `account-abstraction` (`BrakeAccount`, `BrakeAccountFactory` and their tests). Those inherit its GPL-3.0 licence, and each file says so in its SPDX header. The LMS verifier and the TypeScript packages stay MIT.
+MIT, except the files that build on eth-infinitism `account-abstraction` (`BrakeAccount`, `BrakeAccountFactory`, their tests and the deploy script). Those inherit its GPL-3.0 licence, and each file says so in its SPDX header. The LMS verifier and the TypeScript packages stay MIT.

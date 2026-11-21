@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",
-    "gen:abi": "node scripts/gen-abi.ts"
+    "gen:abi": "node scripts/gen-abi.ts",
+    "deploy:contracts": "node scripts/deploy.ts",
+    "rehearse:spike-b": "node scripts/rehearse-spike-b.ts"
   },
   "dependencies": {
     "@quantum-brake/lms": "workspace:*",
