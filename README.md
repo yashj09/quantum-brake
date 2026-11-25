@@ -18,6 +18,36 @@ Built for [Aevum Builder Challenge #1](https://dorahacks.io/hackathon/qday/detai
 
 Aevum runs a Shanghai-level EVM. Contracts compile with `evm_version = "shanghai"`, and CI fails any build that contains `TLOAD`, `TSTORE`, `MCOPY`, `BLOBHASH` or `BLOBBASEFEE`.
 
+## The account
+
+`BrakeAccount` is an ERC-4337 v0.7 account that holds the agent's money. `BrakeAccountFactory.createAccount(ownerKeyHash, safe, guardian, guardianMaxFreeze, salt)` deploys one at the CREATE2 address that `getAddress` returns for the same arguments.
+
+| Argument | Meaning |
+|---|---|
+| `ownerKeyHash` | `keccak256` of the owner's LMS public key. |
+| `safe` | The only address a sweep can pay. It never changes. |
+| `guardian` | The address that may freeze the agent and sweep to `safe`. The owner can replace it. |
+| `guardianMaxFreeze` | The longest freeze the guardian can set in one call, in seconds. At least 86,400, because the circuit breaker's 24-hour freeze uses the same bound. |
+| `salt` | Lets one owner key hold several accounts. |
+
+Every UserOp calls one function of the account itself, and that function decides who must sign. The signature's first byte and the EntryPoint nonce key both carry the lane number.
+
+| Lane | Number | Signer | Functions |
+|---|---|---|---|
+| Agent | 1 | Session key (ECDSA), until the allowance expires | `pay` |
+| Guardian | 2 | Guardian key (ECDSA) | `freeze`, `sweep` |
+| Owner | 3 | Post-quantum owner key (LMS) | `setAllowance`, `approvePending`, `declinePending`, `unfreeze`, `setGuardian`, `ownerSweep`, `setOwnerKey`, `approveHash`, `revokeHash` |
+
+`pay(payee, amount, ref)` gives each `ref` exactly one outcome and emits it as an event:
+
+- **Paid.** The payee is an approved shop and the amount is within the per-payment cap and the rolling 24-hour limit.
+- **Queued.** The amount is over one of those limits. The owner approves it within 7 days by repeating the payee and the amount, or declines it. At most 10 payments wait at a time.
+- **Blocked.** The payee is not an approved shop, the amount is zero or too large to queue, the agent is frozen, or the queue is full. One blocked payment more than `maxBlockedPerDay` in 24 hours freezes the agent for 24 hours.
+
+The guardian can freeze the agent and can sweep a token or the native balance, only to `safe`, through its lane or by calling the account directly. Only the owner can unfreeze. `isValidSignature` (ERC-1271) accepts only a hash the owner approved with `approveHash`, until the approval's expiry.
+
+Gas per UserOp is in [docs/gas.md](docs/gas.md), and the design choices are in [docs/decisions.md](docs/decisions.md).
+
 ## Develop
 
 Requirements: Node 22 or later, pnpm, Foundry, gitleaks.
@@ -43,4 +73,4 @@ The author built Qrypt, a post-quantum wallet for a person, at ETHGlobal Mumbai 
 
 ## License
 
-MIT, except the files that build on eth-infinitism `account-abstraction` (`BrakeAccount`, `BrakeAccountFactory`, their tests and the deploy script). Those inherit its GPL-3.0 licence, and each file says so in its SPDX header. The LMS verifier and the TypeScript packages stay MIT.
+MIT, except the files that build on eth-infinitism `account-abstraction` (`BrakeAccount`, `BrakeAccountFactory`, their tests and the deploy script). Those inherit its GPL-3.0 licence, and each file says so in its SPDX header. The LMS verifier, the control libraries in `contracts/src/controls` and the TypeScript packages stay MIT.

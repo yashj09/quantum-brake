@@ -55,32 +55,32 @@ On 2026-11-19 the node (`cdk-erigon/2.0-qday-v2.61.19`) returned `valid = true, 
 
 The account adds its own cost on top: decoding the owner signature, the call to the verifier, the leaf bitmap update, and the ERC-4337 EntryPoint overhead. The next section measures them.
 
-## A full owner UserOp costs about 438,000 gas
+## A full owner UserOp costs about 497,000 gas
 
-One owner-lane UserOp calls `setAllowance` with two shops. It goes through a real EntryPoint v0.7 `handleOps`, with a genuine LMS signature from leaf 0 over the real `userOpHash`. The whole transaction uses 440,595 gas before refunds and 437,795 after the 2,800 gas refund.
+One owner-lane UserOp calls `setAllowance` with two shops. It goes through a real EntryPoint v0.7 `handleOps`, with a genuine LMS signature from leaf 0 over the real `userOpHash`. The whole transaction uses 499,363 gas before refunds and 496,563 after the 2,800 gas refund. Until 2026-11-26 it used 440,595: `setAllowance` now also configures the two rolling limiters, and the signature changed with the account address.
 
 | Part | Gas |
 |---|---|
 | Transaction base | 21,000 |
-| Calldata of the `handleOps` call | 46,184 |
-| `validateUserOp`, inside the account | 213,771 |
-| of which `LmsVerifier.verify` | 174,938 |
-| of which the account's own work | 38,833 |
-| `setAllowance`, inside the account | 97,340 |
+| Calldata of the `handleOps` call | 46,412 |
+| `validateUserOp`, inside the account | 226,575 |
+| of which `LmsVerifier.verify` | 187,403 |
+| of which the account's own work | 39,172 |
+| `setAllowance`, inside the account | 143,076 |
 | EntryPoint, everything else | 62,300 |
-| **Total before refunds** | **440,595** |
+| **Total before refunds** | **499,363** |
 
-The EntryPoint's `UserOperationEvent` reports `actualGasUsed = 418,276`. That figure is what the account pays: the 60,000 `preVerificationGas` the test sets, the gas metered inside `handleOps`, and the 10% penalty on unused `callGasLimit`. It is not the transaction's gas.
+The EntryPoint's `UserOperationEvent` reports `actualGasUsed = 492,242`. That figure is what the account pays: the 60,000 `preVerificationGas` the test sets, the gas metered inside `handleOps`, and the 10% penalty on unused `callGasLimit`. It is not the transaction's gas. The test's `callGasLimit` is now 400,000, up from 200,000, because a first agent payment needs about 161,000 inside the account. The change from the earlier 418,276 adds up exactly: 12,804 more validation, 45,736 more execution, and 15,426 more penalty, which is 10% of the extra 200,000 limit less the extra 45,736 used.
 
 ## What sets these numbers
 
-- **LMS verification.** This signature makes 525 chain steps, close to the mean of 506 from the grind. The fit above predicts 174,995 gas for 525 steps, and the measurement is 174,938. The worst-case signature costs 49,890 more, so a worst-case owner UserOp would cost about 490,000 gas before refunds (inferred, not measured).
-- **The account's own validation work.** Most of the 38,833 gas is storage: 22,100 for the first write to a bitmap word, 2,900 to update the slot that holds the verifier, epoch and used count, 4,200 for two cold reads, and 2,600 for the cold call to the verifier (inferred from the EIP-2929 and EIP-2200 prices). The rest decodes the signature, hashes the public key and emits `OwnerKeyUsed`.
-- **`setAllowance`.** This is a first-time write. Two allowance slots and two shop slots go from zero to nonzero at 22,100 each, 88,400 in all, plus three events. Changing an allowance that already exists writes nonzero to nonzero at 5,000 per slot, so it costs much less (inferred).
+- **LMS verification.** The verification costs 187,403 gas, which the fit above puts at 570 chain steps, where it predicts 187,464 (the step count is inferred from the fit, not counted). The mean from the grind is 506. The signature differs from the one measured on 2026-11-20, which cost 174,938, because the `userOpHash` covers the account address and that address changes with the account's bytecode. The worst-case signature costs 37,425 more, so a worst-case owner UserOp would cost about 537,000 gas before refunds (inferred, not measured).
+- **The account's own validation work.** Most of the 39,172 gas is storage: 22,100 for the first write to a bitmap word, 2,900 to update the slot that holds the verifier, epoch and used count, 4,200 for two cold reads, and 2,600 for the cold call to the verifier (inferred from the EIP-2929 and EIP-2200 prices). The rest decodes the signature, hashes the public key and emits `OwnerKeyUsed`.
+- **`setAllowance`.** This is a first-time write. Two allowance slots, the cap slots of the two rolling limiters and two shop slots go from zero to nonzero at 22,100 each, 132,600 in all, plus three events. Changing an allowance that already exists writes nonzero to nonzero at 5,000 per slot, so it costs much less (inferred).
 - **EntryPoint.** The largest parts are the first nonce in the owner lane's nonce key (22,100), the deposit update, the cold call into the account, the reentrancy guard, and the fee payment to the bundler. The test bundler holds a balance, as a real one does. A beneficiary with no balance adds 25,000 gas for account creation.
 - **Calldata.** The owner signature is 2,567 bytes (lane byte, key length, 56-byte key, 2,508-byte LMS signature), and almost every byte is nonzero.
 
-Two limits for the SDK follow from this (inferred). First, `preVerificationGas` must cover at least the 21,000 base and the calldata, about 67,000 gas for this op, because the EntryPoint does not meter them. The test's 60,000 is too low for a real bundler. Second, a `verificationGasLimit` of 500,000 leaves room for the worst case: the account needs 213,771 + 49,890 = 263,661, and the EntryPoint's own validation work (the nonce write, the deposit update, and the hash) adds roughly 30,000 to 35,000.
+Two limits for the SDK follow from this (inferred). First, `preVerificationGas` must cover at least the 21,000 base and the calldata, about 67,000 gas for this op, because the EntryPoint does not meter them. The test's 60,000 is too low for a real bundler. Second, a `verificationGasLimit` of 500,000 leaves room for the worst case: the account needs 226,575 + 37,425 = 264,000, and the EntryPoint's own validation work (the nonce write, the deposit update, and the hash) adds roughly 30,000 to 35,000.
 
 ## How it was measured
 
@@ -88,3 +88,38 @@ Two limits for the SDK follow from this (inferred). First, `preVerificationGas` 
 - Each part is a separate top-level call from one state snapshot. With Foundry's `isolate = true`, each such call runs as its own transaction with cold state, and `vm.lastFrameGas().gasTotalUsed` includes the 21,000 base and the calldata. The test subtracts both to get the gas inside the account. `LmsVerifier.verify` is a static call, which is not isolated, so its frame gas is execution only.
 - Calldata gas is 16 per nonzero byte and 4 per zero byte, counted over the ABI-encoded `handleOps` call.
 - Tooling: forge 1.8.7, solc 0.8.28, optimizer on with 200 runs, `evm_version = "shanghai"`, account-abstraction v0.7.0.
+
+## An agent payment costs about 200,000 to 250,000 gas
+
+One UserOp per case, each through a real EntryPoint v0.7 `handleOps` as its own transaction. The agent and the guardian sign with ECDSA keys. The owner signs `approvePending` with a genuine LMS signature. The account already has an allowance, two shops and a token balance.
+
+| UserOp | Transaction gas before refunds | After refunds | Calldata | `validateUserOp` | Execution in the account | EntryPoint, the rest | `actualGasUsed` |
+|---|---|---|---|---|---|---|---|
+| Agent `pay`, Paid: first payment | 257,260 | 251,660 | 5,128 | 10,233 | 160,934 | 59,965 | 289,551 |
+| Agent `pay`, Paid: same shop, same hour | 206,386 | 200,786 | 5,224 | 10,233 | 127,064 | 42,865 | 241,968 |
+| Agent `pay`, Queued: over the per-payment cap | 207,115 | 201,515 | 5,152 | 10,233 | 127,865 | 42,865 | 242,688 |
+| Agent `pay`, Blocked: payee is not a shop | 198,016 | 192,416 | 5,164 | 10,233 | 118,754 | 42,865 | 234,489 |
+| Guardian `freeze(1 days)` | 100,769 | 97,969 | 4,572 | 7,979 | 7,655 | 59,563 | 149,315 |
+| Owner `approvePending` | 363,868 | 358,268 | 44,812 | 188,786 | 64,267 | 45,003 | 366,301 |
+
+Each row adds up: 21,000 base + calldata + `validateUserOp` + execution + EntryPoint = transaction gas. The refund is 5,600 where the account's reentrancy guard runs and 2,800 for `freeze`, which has none.
+
+## What sets these numbers
+
+The causes below are inferred from the EIP-2929 and EIP-2200 prices, except where a measured difference is given.
+
+- **The limiter scan.** A rolling limiter reads all 25 of its ring slots, cold, to sum the last 24 hours: 25 × 2,100 = 52,500 gas. A Paid payment scans the spend limiter. A Blocked payment scans the blocked-attempts limiter. A payment over the per-payment cap scans neither, but it writes a three-slot queue entry and the queue counters instead, about 88,000 gas, which is why Queued costs about the same.
+- **First writes.** The first payment writes a new hour bucket, a receipt for its ref, and the shop's first token balance. The next payment to the same shop in the same hour is 33,870 gas cheaper (measured: 160,934 against 127,064). Two of those writes then change a nonzero slot instead of filling an empty one, which saves 17,100 each. The receipt is a new slot every time.
+- **The first UserOp in a lane.** The EntryPoint's share is 17,100 higher for the first agent UserOp and the first guardian UserOp (measured: 59,965 against 42,865), because each lane's nonce key starts with a zero-to-nonzero write.
+- **Validation.** An ECDSA lane costs 8,000 to 10,000 gas to validate: one cold storage read for the guardian or two for the agent, one `ecrecover` and the EIP-191 hash. The owner's 188,786 is LMS verification plus the leaf bitmap update.
+- **`freeze`.** One write to a slot that already holds the guardian, and one event.
+- **The token.** These tests pay in the repository's `MockERC20`. tUSD8 is a proxy with pause and blacklist checks, so its transfer costs more. That difference is not measured here.
+- **`actualGasUsed`.** It is above the transaction gas for the agent and guardian rows because it includes the 60,000 `preVerificationGas` the test sets, against about 26,000 of real base and calldata gas, plus 10% of the unused part of the 400,000 `callGasLimit`.
+
+The separate execution figure is about 2,000 gas high for an agent payment, and the EntryPoint figure low by the same amount: in the real transaction, validation has already read the slot that holds the freeze time.
+
+## How it was measured
+
+- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_laneUserOpGas -vv`, on 2026-11-26. Two runs gave identical numbers.
+- Method and tooling are those of the owner UserOp above: the whole `handleOps` call, then `validateUserOp` alone, then the account call alone, each as its own transaction from the same state.
+- Each case starts from the state the earlier cases left: the first payment, then the queued payment, then the blocked payment have executed before the next case is measured.

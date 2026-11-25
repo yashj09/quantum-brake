@@ -42,7 +42,7 @@ The addresses depend only on the salts, the bytecode, the EntryPoint and the tok
 | Contract | Address |
 |---|---|
 | `LmsVerifier` | `0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd` |
-| `BrakeAccountFactory` | `0x300D55952D194b3B8188F314F360ed2cde753209` |
+| `BrakeAccountFactory` | `0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13` |
 
 The command is safe to rerun. It skips a contract that already has code and keeps the deploy transaction from the earlier record. The script refuses to run on a chain where the EntryPoint, the token or the deterministic deployer has no code. To use another EntryPoint or token, set `ENTRYPOINT` or `TUSD8`.
 
@@ -63,14 +63,14 @@ The replay check is an `eth_call`, so it sends nothing. If the bundler refuses t
 
 ## What it costs
 
-Gas measured on the anvil fork on 2026-11-22. The tQDAY figures are estimates at 1.2 gwei, which is what Aevum's `eth_maxPriorityFeePerGas` returned that day. The base fee was 7 wei.
+Gas measured on the anvil fork on 2026-11-26. The tQDAY figures are estimates at 1.2 gwei, which is what Aevum's `eth_maxPriorityFeePerGas` returned that day. The base fee was 7 wei, and the block gas limit 30,000,000.
 
 | Step | Gas used | tQDAY at 1.2 gwei |
 |---|---|---|
 | Deploy `LmsVerifier` | 370,944 | 0.00045 |
-| Deploy `BrakeAccountFactory` | 1,474,089 | 0.00177 |
-| `createAccount` | 1,133,133 | 0.00136 |
+| Deploy `BrakeAccountFactory` | 3,273,320 | 0.00393 |
+| `createAccount` | 2,800,590 | 0.00336 |
 | `depositTo` | 45,599 | 0.00005, plus the 0.005 deposit |
-| One owner UserOp, paid from the deposit | 399,090 | about 0.00053 at the 1.32 gwei tip |
+| One owner UserOp, paid from the deposit | 478,496 | about 0.00063 at the 1.32 gwei tip |
 
-Forge sets a gas limit of 2,668,221 for the deploy, so it wants about 0.0032 tQDAY in the deployer before it sends. The deploy, the account and the deposit spend about 0.0087 tQDAY in all, so 0.02 tQDAY leaves room for a retry.
+Forge sets a gas limit of 4,521,272 for the factory deploy, so it wants about 0.0054 tQDAY in the deployer before it sends. The deploy, the account and the deposit spend about 0.0128 tQDAY in all, so 0.02 tQDAY leaves about 0.007 for a retry.

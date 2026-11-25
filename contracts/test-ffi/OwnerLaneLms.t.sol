@@ -6,47 +6,13 @@ import {Vm} from "forge-std/Vm.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {PackedUserOperation} from "account-abstraction/interfaces/PackedUserOperation.sol";
 import {BrakeAccount} from "../src/BrakeAccount.sol";
-import {LmsVerifier} from "../src/LmsVerifier.sol";
-import {BrakeAccountTestBase} from "../test/BrakeAccountTestBase.sol";
+import {LmsTestBase} from "./LmsTestBase.sol";
 
 /// The owner lane end to end: genuine LMS signatures from packages/lms over the userOpHash that the real EntryPoint
 /// computes, checked on-chain by LmsVerifier inside handleOps.
-contract OwnerLaneLmsTest is BrakeAccountTestBase {
-    LmsVerifier verifier;
-    bytes ownerPublicKey;
-
-    function setUp() public {
-        ownerPublicKey = testSigner("public-key", "", "");
-        assertEq(ownerPublicKey.length, 56);
-        verifier = new LmsVerifier();
-        deployAccount(verifier, ownerPublicKey);
-    }
-
-    function testSigner(string memory command, string memory q, string memory message) internal returns (bytes memory) {
-        string[] memory cmd = new string[](5);
-        cmd[0] = "node";
-        cmd[1] = string.concat(vm.projectRoot(), "/../packages/lms/scripts/test-signer.ts");
-        cmd[2] = command;
-        cmd[3] = q;
-        cmd[4] = message;
-        return vm.ffi(cmd);
-    }
-
-    function lmsSign(uint256 q, bytes32 userOpHash) internal returns (bytes memory signature) {
-        signature = testSigner("sign", vm.toString(q), vm.toString(userOpHash));
-        assertEq(signature.length, 2508);
-    }
-
-    function signedOp(bytes memory callData, uint64 sequence, uint256 q)
-        internal
-        returns (PackedUserOperation memory op)
-    {
-        op = unsignedOp(callData, ownerNonce(sequence));
-        op.signature = ownerSignature(ownerPublicKey, lmsSign(q, entryPoint.getUserOpHash(op)));
-    }
-
+contract OwnerLaneLmsTest is LmsTestBase {
     function test_anLmsSignedSetAllowanceRunsThroughHandleOps() public {
-        PackedUserOperation memory op = signedOp(addBothShops(), 0, 0);
+        PackedUserOperation memory op = lmsOwnerOp(addBothShops(), 0, 0);
 
         vm.expectEmit(address(account));
         emit BrakeAccount.OwnerKeyUsed(0, 0, 1023);
@@ -61,22 +27,22 @@ contract OwnerLaneLmsTest is BrakeAccountTestBase {
     }
 
     function test_replayingAnLmsLeafIsRejectedWithLeafUsed() public {
-        PackedUserOperation memory op = signedOp(addBothShops(), 0, 0);
+        PackedUserOperation memory op = lmsOwnerOp(addBothShops(), 0, 0);
         handle(op);
 
         expectLeafUsed(0);
         handle(op);
 
-        PackedUserOperation memory sameLeafNewOp = signedOp(addBothShops(), 1, 0);
+        PackedUserOperation memory sameLeafNewOp = lmsOwnerOp(addBothShops(), 1, 0);
         expectLeafUsed(0);
         handle(sameLeafNewOp);
 
-        handle(signedOp(addBothShops(), 1, 1));
+        handle(lmsOwnerOp(addBothShops(), 1, 1));
         assertTrue(account.isLeafUsed(1));
     }
 
     function test_aTamperedLmsSignatureFailsValidation() public {
-        PackedUserOperation memory op = signedOp(addBothShops(), 0, 0);
+        PackedUserOperation memory op = lmsOwnerOp(addBothShops(), 0, 0);
         op.signature[op.signature.length - 1] ^= 0x80;
 
         expectFailedOp("AA24 signature error");
@@ -128,26 +94,5 @@ contract OwnerLaneLmsTest is BrakeAccountTestBase {
         console.log("    setAllowance", execution);
         console.log("    EntryPoint, the rest", transactionExecution - validation - execution);
         console.log("UserOperationEvent actualGasUsed", actualGasUsed);
-    }
-
-    function executionGas(Vm.Gas memory frame, bytes memory callData) internal pure returns (uint256) {
-        return frame.gasTotalUsed - 21_000 - calldataGas(callData);
-    }
-
-    function userOperationResult(Vm.Log[] memory logs) internal view returns (bool success, uint256 actualGasUsed) {
-        for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].emitter == address(entryPoint) && logs[i].topics[0] == IEntryPoint.UserOperationEvent.selector)
-            {
-                (, success,, actualGasUsed) = abi.decode(logs[i].data, (uint256, bool, uint256, uint256));
-                return (success, actualGasUsed);
-            }
-        }
-        revert("no UserOperationEvent");
-    }
-
-    function calldataGas(bytes memory data) internal pure returns (uint256 total) {
-        for (uint256 k = 0; k < data.length; k++) {
-            total += data[k] == 0 ? 4 : 16;
-        }
     }
 }
