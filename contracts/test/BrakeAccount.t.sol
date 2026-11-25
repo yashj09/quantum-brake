@@ -7,33 +7,7 @@ import {PackedUserOperation} from "account-abstraction/interfaces/PackedUserOper
 import {BrakeAccount} from "../src/BrakeAccount.sol";
 import {IPqVerifier} from "../src/IPqVerifier.sol";
 import {BrakeAccountTestBase} from "./BrakeAccountTestBase.sol";
-
-/// A stateful one-time scheme reduced to its interface: a signature names its leaf q and is valid only for the exact
-/// (publicKey, message) pair it was made for. Lets a test sign from any leaf without an LMS key.
-contract ToyPqVerifier is IPqVerifier {
-    function toySign(bytes memory publicKey, bytes memory message, uint256 q) public pure returns (bytes memory) {
-        return abi.encode(keccak256(abi.encode(publicKey, message, q)), q);
-    }
-
-    function verify(bytes calldata publicKey, bytes calldata message, bytes calldata signature)
-        external
-        pure
-        returns (bool valid, uint256 oneTimeIndex)
-    {
-        if (signature.length != 64) return (false, type(uint256).max);
-        (, uint256 q) = abi.decode(signature, (bytes32, uint256));
-        if (keccak256(signature) != keccak256(toySign(publicKey, message, q))) return (false, type(uint256).max);
-        return (true, q);
-    }
-
-    function capacity(bytes calldata) external pure returns (uint256) {
-        return 1024;
-    }
-
-    function scheme() external pure returns (bytes32) {
-        return "toy";
-    }
-}
+import {ToyPqVerifier} from "./mocks/ToyPqVerifier.sol";
 
 contract BrakeAccountTest is BrakeAccountTestBase {
     bytes constant OWNER_KEY = "owner public key";
@@ -70,7 +44,7 @@ contract BrakeAccountTest is BrakeAccountTestBase {
         handle(op);
 
         BrakeAccount.Allowance memory a = account.allowance();
-        assertEq(a.sessionKey, address(0xA9E47));
+        assertEq(a.sessionKey, sessionKey);
         assertEq(a.validUntil, 1_800_000_000);
         assertEq(a.perPaymentCap, 5e6);
         assertEq(a.dailyCap, 20e6);
@@ -315,9 +289,26 @@ contract BrakeAccountTest is BrakeAccountTestBase {
 
     function test_constructorRejectsAZeroSafeAndAnUnusableOwnerKey() public {
         vm.expectRevert(BrakeAccount.InvalidSafe.selector);
-        new BrakeAccount(entryPoint, token, address(0), verifier, keccak256(OWNER_KEY));
+        new BrakeAccount(entryPoint, token, address(0), verifier, keccak256(OWNER_KEY), guardian, GUARDIAN_MAX_FREEZE);
 
         vm.expectRevert(BrakeAccount.InvalidOwnerKey.selector);
-        new BrakeAccount(entryPoint, token, safe, verifier, bytes32(0));
+        new BrakeAccount(entryPoint, token, safe, verifier, bytes32(0), guardian, GUARDIAN_MAX_FREEZE);
+    }
+
+    function test_constructorRejectsAGuardianBoundTooShortForTheCircuitBreaker() public {
+        vm.expectRevert(BrakeAccount.InvalidGuardian.selector);
+        new BrakeAccount(entryPoint, token, safe, verifier, keccak256(OWNER_KEY), guardian, 24 hours - 1);
+
+        BrakeAccount noGuardian =
+            new BrakeAccount(entryPoint, token, safe, verifier, keccak256(OWNER_KEY), address(0), 24 hours);
+        assertEq(noGuardian.guardian().guardian, address(0));
+    }
+
+    function test_theAccountIsBornWithTheGuardianSetAndTheAgentLaneClosed() public view {
+        assertEq(account.guardian().guardian, guardian);
+        assertEq(account.guardian().maxFreeze, GUARDIAN_MAX_FREEZE);
+        assertEq(account.guardian().frozenUntil, 0);
+        assertEq(account.allowance().sessionKey, address(0));
+        assertEq(account.availableToday(), 0);
     }
 }

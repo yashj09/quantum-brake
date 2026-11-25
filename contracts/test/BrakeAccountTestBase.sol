@@ -6,24 +6,32 @@ import {EntryPoint} from "account-abstraction/core/EntryPoint.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {PackedUserOperation} from "account-abstraction/interfaces/PackedUserOperation.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {BrakeAccount} from "../src/BrakeAccount.sol";
 import {BrakeAccountFactory} from "../src/BrakeAccountFactory.sol";
 import {IPqVerifier} from "../src/IPqVerifier.sol";
+import {MockERC20} from "./mocks/MockERC20.sol";
 
 /// Deploys a real EntryPoint v0.7, the factory and one account, and builds and submits UserOps the way a bundler would.
 abstract contract BrakeAccountTestBase is Test {
     uint192 constant OWNER_NONCE_KEY = 3;
     uint128 constant VERIFICATION_GAS_LIMIT = 500_000;
-    uint128 constant CALL_GAS_LIMIT = 200_000;
+    uint128 constant CALL_GAS_LIMIT = 400_000;
     uint256 constant PRE_VERIFICATION_GAS = 60_000;
     uint128 constant GAS_PRICE = 1 gwei;
+    uint32 constant GUARDIAN_MAX_FREEZE = 7 days;
+    uint256 constant SESSION_PRIVATE_KEY = uint256(keccak256("session key"));
+    uint256 constant GUARDIAN_PRIVATE_KEY = uint256(keccak256("guardian key"));
 
     EntryPoint entryPoint;
     BrakeAccountFactory factory;
     BrakeAccount account;
+    MockERC20 mockToken = new MockERC20();
+    IERC20 token = IERC20(address(mockToken));
     address payable bundler = payable(makeAddr("bundler"));
     address safe = makeAddr("safe");
-    IERC20 token = IERC20(makeAddr("tUSD8"));
+    address sessionKey = vm.addr(SESSION_PRIVATE_KEY);
+    address guardian = vm.addr(GUARDIAN_PRIVATE_KEY);
     address shopA = makeAddr("coffee shop");
     address shopB = makeAddr("bookshop");
 
@@ -31,12 +39,17 @@ abstract contract BrakeAccountTestBase is Test {
         vm.deal(bundler, 1 ether);
         entryPoint = new EntryPoint();
         factory = new BrakeAccountFactory(entryPoint, token, verifier);
-        account = factory.createAccount(keccak256(ownerPublicKey), safe, bytes32(0));
+        account = factory.createAccount(keccak256(ownerPublicKey), safe, guardian, GUARDIAN_MAX_FREEZE, bytes32(0));
         entryPoint.depositTo{value: 10 ether}(address(account));
     }
 
     function ownerNonce(uint64 sequence) internal pure returns (uint256) {
         return uint256(OWNER_NONCE_KEY) << 64 | sequence;
+    }
+
+    /// The next nonce in a lane's own sequence, which is the EntryPoint nonce key equal to the lane.
+    function nextNonce(BrakeAccount.Lane lane) internal view returns (uint256) {
+        return entryPoint.getNonce(address(account), uint8(lane));
     }
 
     function unsignedOp(bytes memory callData, uint256 nonce) internal view returns (PackedUserOperation memory) {
@@ -57,13 +70,29 @@ abstract contract BrakeAccountTestBase is Test {
         return abi.encodePacked(uint8(BrakeAccount.Lane.Owner), uint16(publicKey.length), publicKey, pqSignature);
     }
 
-    function defaultAllowance() internal pure returns (BrakeAccount.Allowance memory) {
+    /// A lane byte followed by a 65-byte ECDSA signature over the EIP-191 hash of the op's userOpHash.
+    function ecdsaSignature(BrakeAccount.Lane lane, uint256 privateKey, PackedUserOperation memory op)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 digest = MessageHashUtils.toEthSignedMessageHash(entryPoint.getUserOpHash(op));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(privateKey, digest);
+        return abi.encodePacked(uint8(lane), r, s, v);
+    }
+
+    function agentOp(bytes memory callData) internal view returns (PackedUserOperation memory op) {
+        op = unsignedOp(callData, nextNonce(BrakeAccount.Lane.Agent));
+        op.signature = ecdsaSignature(BrakeAccount.Lane.Agent, SESSION_PRIVATE_KEY, op);
+    }
+
+    function payCall(address payee, uint256 amount, bytes32 ref) internal pure returns (bytes memory) {
+        return abi.encodeCall(BrakeAccount.pay, (payee, amount, ref));
+    }
+
+    function defaultAllowance() internal view returns (BrakeAccount.Allowance memory) {
         return BrakeAccount.Allowance({
-            sessionKey: address(0xA9E47),
-            validUntil: 1_800_000_000,
-            perPaymentCap: 5e6,
-            dailyCap: 20e6,
-            maxBlockedPerDay: 3
+            sessionKey: sessionKey, validUntil: 1_800_000_000, perPaymentCap: 5e6, dailyCap: 20e6, maxBlockedPerDay: 3
         });
     }
 
@@ -90,6 +119,12 @@ abstract contract BrakeAccountTestBase is Test {
 
     function expectFailedOp(string memory reason) internal {
         vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOp.selector, 0, reason));
+    }
+
+    /// The EntryPoint catches a revert in the account's execution and reports it in this event.
+    function expectExecutionRevert(PackedUserOperation memory op, bytes memory revertData) internal {
+        vm.expectEmit(address(entryPoint));
+        emit IEntryPoint.UserOperationRevertReason(entryPoint.getUserOpHash(op), address(account), op.nonce, revertData);
     }
 
     function expectLeafUsed(uint256 q) internal {

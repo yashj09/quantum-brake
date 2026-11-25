@@ -20,17 +20,21 @@ contract BrakeAccountFactoryTest is BrakeAccountTestBase {
 
     function test_createAccountDeploysAtTheAddressGetAddressPredicts() public {
         bytes32 salt = keccak256("second account");
-        address predicted = factory.getAddress(KEY_HASH, safe, salt);
+        address predicted = factory.getAddress(KEY_HASH, safe, guardian, GUARDIAN_MAX_FREEZE, salt);
         assertEq(predicted.code.length, 0);
 
         vm.expectEmit(address(factory));
-        emit BrakeAccountFactory.AccountCreated(BrakeAccount(payable(predicted)), KEY_HASH, safe);
-        BrakeAccount created = factory.createAccount(KEY_HASH, safe, salt);
+        emit BrakeAccountFactory.AccountCreated(
+            BrakeAccount(payable(predicted)), KEY_HASH, safe, guardian, GUARDIAN_MAX_FREEZE
+        );
+        BrakeAccount created = factory.createAccount(KEY_HASH, safe, guardian, GUARDIAN_MAX_FREEZE, salt);
 
         assertEq(address(created), predicted);
         assertEq(address(created.entryPoint()), address(entryPoint));
         assertEq(address(created.TOKEN()), address(token));
         assertEq(created.SAFE(), safe);
+        assertEq(created.guardian().guardian, guardian);
+        assertEq(created.guardian().maxFreeze, GUARDIAN_MAX_FREEZE);
         (IPqVerifier v, bytes32 keyHash, uint64 epoch, uint32 used, uint256 capacity) = created.ownerKey();
         assertEq(address(v), address(verifier));
         assertEq(keyHash, KEY_HASH);
@@ -44,7 +48,7 @@ contract BrakeAccountFactoryTest is BrakeAccountTestBase {
         bytes32 codeHash = existing.codehash;
 
         vm.recordLogs();
-        BrakeAccount again = factory.createAccount(KEY_HASH, safe, bytes32(0));
+        BrakeAccount again = factory.createAccount(KEY_HASH, safe, guardian, GUARDIAN_MAX_FREEZE, bytes32(0));
         Vm.Log[] memory logs = vm.getRecordedLogs();
 
         assertEq(address(again), existing);
@@ -53,10 +57,13 @@ contract BrakeAccountFactoryTest is BrakeAccountTestBase {
     }
 
     function test_eachArgumentSelectsADistinctAccount() public view {
-        address base = factory.getAddress(KEY_HASH, safe, bytes32(0));
+        uint32 f = GUARDIAN_MAX_FREEZE;
+        address base = factory.getAddress(KEY_HASH, safe, guardian, f, bytes32(0));
         assertEq(base, address(account));
-        assertNotEq(factory.getAddress(keccak256("other key"), safe, bytes32(0)), base);
-        assertNotEq(factory.getAddress(KEY_HASH, address(0x5AFE), bytes32(0)), base);
-        assertNotEq(factory.getAddress(KEY_HASH, safe, bytes32(uint256(1))), base);
+        assertNotEq(factory.getAddress(keccak256("other key"), safe, guardian, f, bytes32(0)), base);
+        assertNotEq(factory.getAddress(KEY_HASH, address(0x5AFE), guardian, f, bytes32(0)), base);
+        assertNotEq(factory.getAddress(KEY_HASH, safe, address(0x6A4D), f, bytes32(0)), base);
+        assertNotEq(factory.getAddress(KEY_HASH, safe, guardian, f + 1, bytes32(0)), base);
+        assertNotEq(factory.getAddress(KEY_HASH, safe, guardian, f, bytes32(uint256(1))), base);
     }
 }

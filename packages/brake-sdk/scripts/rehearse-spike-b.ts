@@ -49,6 +49,7 @@ if (!live && mode === 'bundler') throw new Error('SUBMIT_MODE=bundler needs --li
 if (live && (!process.argv.includes('--account') || !accountName)) throw new Error('--live needs --account <keystore>')
 
 const DEPOSIT = parseEther('0.005')
+const GUARDIAN_MAX_FREEZE = 7 * 24 * 60 * 60
 const anvilAccount = (addressIndex: number) =>
   mnemonicToAccount('test test test test test test test test test test test junk', { addressIndex })
 const anvilKey = (addressIndex: number) => bytesToHex(anvilAccount(addressIndex).getHdKey().privateKey!)
@@ -79,6 +80,8 @@ const rpcUrl = live ? (process.env.RPC_URL ?? aevum.rpcUrls.default.http[0]) : a
 const signerArgs = live ? ['--account', accountName!] : ['--private-key', anvilKey(0)]
 const safe = (process.env.SAFE ?? (live ? undefined : anvilAccount(2).address)) as Address | undefined
 if (!safe) throw new Error('--live needs SAFE=<the safe address the account sweeps to>')
+const guardian = (process.env.GUARDIAN ?? (live ? undefined : anvilAccount(3).address)) as Address | undefined
+if (!guardian) throw new Error('--live needs GUARDIAN=<the address that may freeze the agent and sweep to the safe>')
 const client = createPublicClient({ chain: aevum, transport: http(rpcUrl) })
 console.log(`chain ${rpcUrl} (${live ? 'live' : 'anvil fork'}), SUBMIT_MODE=${mode}`)
 
@@ -105,12 +108,21 @@ const address = await readContract(client, {
   abi: brakeAccountFactoryAbi,
   address: factory,
   functionName: 'getAddress',
-  args: [keyHash, safe, zeroHash],
+  args: [keyHash, safe, guardian, GUARDIAN_MAX_FREEZE, zeroHash],
 })
 if (await client.getCode({ address })) {
   console.log(`account ${address} already exists`)
 } else {
-  const created = cast(['send', factory, 'createAccount(bytes32,address,bytes32)', keyHash, safe, zeroHash])
+  const created = cast([
+    'send',
+    factory,
+    'createAccount(bytes32,address,address,uint32,bytes32)',
+    keyHash,
+    safe,
+    guardian,
+    `${GUARDIAN_MAX_FREEZE}`,
+    zeroHash,
+  ])
   console.log(`account ${address} created in ${created.transactionHash}: ${created.gasUsed} gas`)
 }
 const deposit = await readContract(client, {
