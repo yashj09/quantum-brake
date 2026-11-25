@@ -18,7 +18,11 @@ via_ir = false
 # The CBOR metadata tail is data, but scripts/check-shanghai.sh disassembles it as code and finds banned opcodes in the hash bytes.
 bytecode_hash = "none"
 cbor_metadata = false
-fs_permissions = [{ access = "read", path = "./test/vectors" }]
+# The lane table test reads BrakeAccount's ABI from its build artifact.
+fs_permissions = [
+  { access = "read", path = "./test/vectors" },
+  { access = "read", path = "./out/BrakeAccount.sol" },
+]
 
 # The end-to-end tests sign with packages/lms through vm.ffi, so only they get shell access: FOUNDRY_PROFILE=ffi forge test
 [profile.ffi]

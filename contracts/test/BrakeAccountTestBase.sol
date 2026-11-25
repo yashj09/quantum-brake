@@ -86,6 +86,11 @@ abstract contract BrakeAccountTestBase is Test {
         op.signature = ecdsaSignature(BrakeAccount.Lane.Agent, SESSION_PRIVATE_KEY, op);
     }
 
+    function guardianOp(bytes memory callData) internal view returns (PackedUserOperation memory op) {
+        op = unsignedOp(callData, nextNonce(BrakeAccount.Lane.Guardian));
+        op.signature = ecdsaSignature(BrakeAccount.Lane.Guardian, GUARDIAN_PRIVATE_KEY, op);
+    }
+
     function payCall(address payee, uint256 amount, bytes32 ref) internal pure returns (bytes memory) {
         return abi.encodeCall(BrakeAccount.pay, (payee, amount, ref));
     }
@@ -114,6 +119,13 @@ abstract contract BrakeAccountTestBase is Test {
     function handle(PackedUserOperation memory op) internal {
         PackedUserOperation[] memory ops = new PackedUserOperation[](1);
         ops[0] = op;
+        entryPoint.handleOps(ops, bundler);
+    }
+
+    function handleBundle(PackedUserOperation memory first, PackedUserOperation memory second) internal {
+        PackedUserOperation[] memory ops = new PackedUserOperation[](2);
+        ops[0] = first;
+        ops[1] = second;
         entryPoint.handleOps(ops, bundler);
     }
 

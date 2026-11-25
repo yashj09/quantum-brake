@@ -37,6 +37,18 @@ abstract contract ToyOwnerTestBase is BrakeAccountTestBase {
         asOwner(setAllowanceCall(a, new address[](0), new address[](0)));
     }
 
+    function freezeCall(uint32 duration) internal pure returns (bytes memory) {
+        return abi.encodeCall(BrakeAccount.freeze, (duration));
+    }
+
+    function sweepCall(address asset) internal pure returns (bytes memory) {
+        return abi.encodeCall(BrakeAccount.sweep, (asset));
+    }
+
+    function asGuardian(bytes memory callData) internal {
+        handle(guardianOp(callData));
+    }
+
     function payOp(address payee, uint256 amount, bytes32 ref) internal view returns (PackedUserOperation memory) {
         return agentOp(payCall(payee, amount, ref));
     }

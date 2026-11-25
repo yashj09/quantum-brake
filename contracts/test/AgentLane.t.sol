@@ -20,13 +20,6 @@ contract AgentLaneTest is ToyOwnerTestBase {
         op.signature = ecdsaSignature(BrakeAccount.Lane.Agent, SESSION_PRIVATE_KEY, op);
     }
 
-    function handleBundle(PackedUserOperation memory first, PackedUserOperation memory second) internal {
-        PackedUserOperation[] memory ops = new PackedUserOperation[](2);
-        ops[0] = first;
-        ops[1] = second;
-        entryPoint.handleOps(ops, bundler);
-    }
-
     function blockOnce(bytes32 ref) internal {
         pay(stranger, 1e6, ref);
     }

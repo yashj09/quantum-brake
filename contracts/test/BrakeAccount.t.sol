@@ -113,7 +113,7 @@ contract BrakeAccountTest is BrakeAccountTestBase {
     }
 
     function testFuzz_aSelectorOutsideTheOwnerSetFailsValidation(bytes4 selector, bytes calldata args) public {
-        vm.assume(selector != BrakeAccount.setAllowance.selector && selector != BrakeAccount.setOwnerKey.selector);
+        vm.assume(account.laneOf(selector) != BrakeAccount.Lane.Owner);
 
         PackedUserOperation memory op = signedOp(abi.encodePacked(selector, args), 0, OWNER_KEY, 0);
         expectFailedOp("AA24 signature error");

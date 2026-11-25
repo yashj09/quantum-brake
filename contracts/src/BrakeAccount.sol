@@ -5,6 +5,7 @@ import {BaseAccount} from "account-abstraction/core/BaseAccount.sol";
 import {SIG_VALIDATION_FAILED, SIG_VALIDATION_SUCCESS, _packValidationData} from "account-abstraction/core/Helpers.sol";
 import {IEntryPoint} from "account-abstraction/interfaces/IEntryPoint.sol";
 import {PackedUserOperation} from "account-abstraction/interfaces/PackedUserOperation.sol";
+import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
@@ -20,8 +21,9 @@ import {IPqVerifier} from "./IPqVerifier.sol";
 /// @dev Signature: u8 lane ‖ lane payload. The lane byte and the EntryPoint nonce key must both equal the lane
 ///      that `laneOf` assigns to the callData selector, so each lane keeps its own nonce sequence.
 ///      Owner payload: u16 pkLen ‖ publicKey ‖ post-quantum signature over the 32-byte userOpHash.
-///      Agent payload: a 65-byte ECDSA signature by the session key over the EIP-191 hash of the userOpHash.
-contract BrakeAccount is BaseAccount, ReentrancyGuard {
+///      Agent and guardian payload: a 65-byte ECDSA signature by the session key or the guardian over the EIP-191
+///      hash of the userOpHash.
+contract BrakeAccount is BaseAccount, ReentrancyGuard, IERC1271 {
     enum Lane {
         None,
         Agent,
@@ -111,6 +113,7 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
     mapping(uint256 id => Pending) private _pending;
     uint64 private _lastPendingId;
     uint64 private _openPending;
+    mapping(bytes32 hash => uint48 validUntil) private _approvedHashUntil;
 
     event OwnerKeySet(uint64 indexed epoch, IPqVerifier verifier, bytes32 keyHash);
     event OwnerKeyUsed(uint64 indexed epoch, uint256 q, uint256 remaining);
@@ -124,8 +127,11 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
     event PaymentBlocked(bytes32 indexed ref, address indexed payee, uint256 amount, BlockReason reason);
     event PendingApproved(uint256 indexed id);
     event PendingDeclined(uint256 indexed id);
+    event HashApproved(bytes32 indexed hash, uint48 validUntil);
+    event HashRevoked(bytes32 indexed hash);
 
     error NotEntryPoint();
+    error NotEntryPointOrGuardian();
     error LeafUsed(uint256 q);
     error InvalidAllowance();
     error InvalidOwnerKey();
@@ -138,6 +144,13 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
 
     modifier onlyEntryPoint() {
         _requireFromEntryPoint();
+        _;
+    }
+
+    /// @dev The EntryPoint calls only after the guardian lane validated the UserOp. The guardian's own address may
+    ///      also call directly, which still works when the account's gas deposit is empty.
+    modifier onlyEntryPointOrGuardian() {
+        if (msg.sender != address(ENTRY_POINT) && msg.sender != _guard.guardian) revert NotEntryPointOrGuardian();
         _;
     }
 
@@ -165,9 +178,13 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
     /// @notice The lane that must sign a UserOp whose callData starts with `selector`. `None` means no lane may.
     function laneOf(bytes4 selector) public pure returns (Lane) {
         if (selector == this.pay.selector) return Lane.Agent;
+        if (selector == this.freeze.selector || selector == this.sweep.selector) return Lane.Guardian;
         if (
             selector == this.setAllowance.selector || selector == this.setOwnerKey.selector
                 || selector == this.approvePending.selector || selector == this.declinePending.selector
+                || selector == this.unfreeze.selector || selector == this.setGuardian.selector
+                || selector == this.ownerSweep.selector || selector == this.approveHash.selector
+                || selector == this.revokeHash.selector
         ) return Lane.Owner;
         return Lane.None;
     }
@@ -225,6 +242,48 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
         pending.status = PendingStatus.Declined;
         _openPending -= 1;
         emit PendingDeclined(id);
+    }
+
+    /// @notice Freezes the agent for `duration` seconds from now, at most the guardian's bound. A freeze that already
+    ///         runs longer stays as it is.
+    function freeze(uint32 duration) external onlyEntryPointOrGuardian {
+        BoundedGuardian.freeze(_guard, _guard.guardian, duration, _now());
+    }
+
+    /// @notice Sends the account's whole balance of `token`, or of the native currency for address(0), to `SAFE`.
+    function sweep(address token) external nonReentrant onlyEntryPointOrGuardian {
+        _sweep(token);
+    }
+
+    /// @notice `sweep` for the owner. `laneOf` gives each selector one lane, so the owner's route has its own.
+    function ownerSweep(address token) external nonReentrant onlyEntryPoint {
+        _sweep(token);
+    }
+
+    function unfreeze() external onlyEntryPoint {
+        BoundedGuardian.unfreeze(_guard, address(this));
+    }
+
+    function setGuardian(address guardian_, uint32 maxFreeze) external onlyEntryPoint {
+        _setGuardian(guardian_, maxFreeze);
+    }
+
+    /// @notice Makes `isValidSignature(hash, …)` succeed until `validUntil`, inclusive.
+    function approveHash(bytes32 hash, uint48 validUntil) external onlyEntryPoint {
+        _approvedHashUntil[hash] = validUntil;
+        emit HashApproved(hash, validUntil);
+    }
+
+    function revokeHash(bytes32 hash) external onlyEntryPoint {
+        delete _approvedHashUntil[hash];
+        emit HashRevoked(hash);
+    }
+
+    /// @notice ERC-1271. Valid only for a hash the owner approved and whose approval has not run out. The signature
+    ///         bytes are ignored, so no session key or guardian signature can make a hash valid.
+    function isValidSignature(bytes32 hash, bytes calldata) external view returns (bytes4) {
+        // forge-lint: disable-next-line(block-timestamp)
+        return block.timestamp <= _approvedHashUntil[hash] ? IERC1271.isValidSignature.selector : bytes4(0xffffffff);
     }
 
     /// @notice Replaces the allowance and edits the shop list. A new `dailyCap` or `maxBlockedPerDay` applies to
@@ -321,7 +380,14 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
         ) return SIG_VALIDATION_FAILED;
 
         if (lane == Lane.Owner) return _validateOwner(signature[1:], userOpHash);
+        if (lane == Lane.Guardian) return _validateGuardian(signature[1:], userOpHash);
         return _validateAgent(signature[1:], userOpHash);
+    }
+
+    function _validateGuardian(bytes calldata payload, bytes32 userOpHash) private view returns (uint256) {
+        address guardian_ = _guard.guardian;
+        if (guardian_ == address(0) || _recover(payload, userOpHash) != guardian_) return SIG_VALIDATION_FAILED;
+        return SIG_VALIDATION_SUCCESS;
     }
 
     /// @dev Expiry and freeze travel in the return value, where the EntryPoint checks them against the block time,
@@ -388,6 +454,11 @@ contract BrakeAccount is BaseAccount, ReentrancyGuard {
     function _setGuardian(address guardian_, uint32 maxFreeze) private {
         if (maxFreeze < AUTO_FREEZE) revert InvalidGuardian();
         BoundedGuardian.setGuardian(_guard, guardian_, maxFreeze);
+    }
+
+    function _sweep(address token) private {
+        if (token == address(0)) ExitAgent.sweepNative(SAFE);
+        else ExitAgent.sweepERC20(token, SAFE);
     }
 
     /// @dev Every blocked attempt takes one unit from the blocked limiter. The attempt that no longer fits trips
