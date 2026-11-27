@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f1f5fa">
+  <meta name="description" content="Read a Quantum Brake wallet’s allowance, balance, and safety status on QDay Aevum testnet.">
+  <title>Wallet · Quantum Brake</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/app/icon-192.png">
+  <link rel="manifest" href="/app/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/app/wallet.css">
+  <script src="/app/wallet.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header frame">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="36" height="36">Quantum Brake</a>
+    <a href="/#proof">On-chain proof</a>
+  </header>
+  <main class="wallet frame">
+    <h1>Agent wallet</h1>
+    <p class="intro">Read an account’s balance, spending limits, and safety status on QDay Aevum testnet.</p>
+    <form id="account-form">
+      <label for="account">Wallet address</label>
+      <div class="account-controls">
+        <input id="account" name="account" required pattern="0[xX][0-9a-fA-F]{40}"
+          autocapitalize="off" autocomplete="off" spellcheck="false"
+          value="0xdcE0298Aa02634B5cA6bE98B8AEAcC1Ea0Fff88F">
+        <button class="button" type="submit">Load wallet</button>
+      </div>
+    </form>
+    <p class="wallet-message" id="wallet-status" role="status">Loading the Spike B wallet…</p>
+    <noscript><p>Enable JavaScript to read the wallet from Aevum.</p></noscript>
+    <section class="wallet-data" id="wallet-data" aria-label="Wallet details" hidden>
+      <div class="wallet-balance">
+        <span>Available balance</span>
+        <strong id="balance"></strong>
+        <span>tUSD8</span>
+      </div>
+      <dl class="wallet-metrics">
+        <div><dt>Spent in the rolling window</dt><dd id="spent"></dd></div>
+        <div><dt>Daily limit</dt><dd id="daily"></dd></div>
+        <div><dt>Per-payment limit</dt><dd id="per-payment"></dd></div>
+        <div><dt>Waiting for approval</dt><dd id="pending"></dd></div>
+        <div><dt>Agent status</dt><dd id="agent-status"></dd></div>
+        <div><dt>Allowance expires</dt><dd id="expires"></dd></div>
+      </dl>
+      <a id="account-proof" href="https://explorer-test.qday.info/">View account on Aevum</a>
+    </section>
+    <p class="wallet-note">This view reads public testnet data. To install it on iPhone, open Safari’s Share menu and select Add to Home Screen.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,32 @@
+.wallet { max-width: 41rem; padding-block: clamp(2rem, 6vw, 4rem) 3rem; }
+.wallet h1 { max-width: none; font-size: clamp(3rem, 10vw, 5rem); }
+.intro, .wallet-note { color: var(--muted); margin-top: 1rem; }
+.wallet form { margin-top: 2rem; }
+.wallet form label { display: block; font-weight: 700; margin-bottom: .4rem; }
+.account-controls { display: flex; flex-wrap: wrap; gap: .6rem; }
+.account-controls input {
+  flex: 1 1 19rem;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  padding: .65rem .75rem;
+  border: 1px solid var(--muted);
+  border-radius: .45rem;
+  color: var(--ink);
+  background: var(--white);
+}
+.account-controls button { cursor: pointer; }
+.wallet-message { margin-block: .8rem; color: var(--muted); }
+.wallet-balance { padding: 1.15rem 1.25rem; background: var(--ink); color: var(--white); border-radius: .65rem; }
+.wallet-balance strong { display: inline-block; margin-right: .4rem; font: 700 3.75rem/1 var(--display); }
+.wallet-balance span:first-child { display: block; margin-bottom: .35rem; }
+.wallet-metrics { margin-block: .75rem 1rem; }
+.wallet-metrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.wallet-metrics dd { margin: 0; text-align: end; font-weight: 700; }
+.wallet-note { font-size: .9rem; }

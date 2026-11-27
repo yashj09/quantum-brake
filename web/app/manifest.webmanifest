@@ -1,0 +1,15 @@
+{
+  "id": "/app/",
+  "name": "Quantum Brake",
+  "short_name": "Quantum Brake",
+  "description": "View your AI agent’s spending allowance on QDay Aevum.",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f1f5fa",
+  "theme_color": "#f1f5fa",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

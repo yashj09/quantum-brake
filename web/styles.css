@@ -48,6 +48,7 @@ button { font: inherit; }
 }
 
 .site-header { border-bottom: 1px solid var(--line); }
+.site-header nav { display: flex; flex-wrap: wrap; justify-content: end; gap: 0.3rem 1rem; }
 .site-header nav a { font-size: 0.9rem; font-weight: 700; text-underline-offset: 0.25em; }
 .brand { display: inline-flex; align-items: center; gap: 0.65rem; font: 700 1.4rem/1 var(--display); text-decoration: none; }
 
