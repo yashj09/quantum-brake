@@ -1,9 +1,11 @@
 import {
   type Account,
+  type Address,
   type Chain,
   encodeFunctionData,
   type Hash,
   type Hex,
+  isAddressEqual,
   parseEventLogs,
   type PublicClient,
   type TransactionReceipt,
@@ -19,8 +21,11 @@ import {
   type UserOperation,
 } from 'viem/account-abstraction'
 import { estimateGas, waitForTransactionReceipt, writeContract } from 'viem/actions'
+import { brakeAccountAbi } from './abi.ts'
+import type { AgentAccount } from './ecdsa-account.ts'
 import { estimateUserOperationFees } from './fees.ts'
-import { type OwnerAccount, userOpHash } from './owner-account.ts'
+import { type LaneAccount, userOpHash } from './lane-account.ts'
+import type { OwnerAccount } from './owner-account.ts'
 
 export type SubmitMode = 'bundler' | 'self'
 
@@ -39,15 +44,18 @@ export type SubmittedUserOperation = {
   actualGasCost: bigint
 }
 
-/** Builds, signs and submits one owner UserOp that calls `data` on the account, and waits for it to land. */
-export async function submitOwnerCall({
+/**
+ * Builds, signs and submits one UserOp that calls `data` on the account, and waits for it to land. `account` must be
+ * the lane that BrakeAccount.laneOf assigns to the function in `data`, or validation fails with AA24.
+ */
+export async function submitCall({
   client,
   account,
   data,
   submitter,
 }: {
   client: PublicClient<Transport, Chain>
-  account: OwnerAccount
+  account: LaneAccount
   data: Hex
   submitter: Submitter
 }): Promise<SubmittedUserOperation> {
@@ -78,9 +86,67 @@ export async function submitOwnerCall({
   return { userOperation, userOpHash: hash, transactionHash, receipt, success, actualGasUsed, actualGasCost }
 }
 
+/** Submits a call through the owner lane. */
+export function submitOwnerCall(submission: Omit<Parameters<typeof submitCall>[0], 'account'> & { account: OwnerAccount }) {
+  return submitCall(submission)
+}
+
+// The orders of BrakeAccount.QueueReason and BrakeAccount.BlockReason, which the events carry as numbers.
+const QUEUE_REASONS = ['None', 'OverPerPayment', 'OverDailyLimit'] as const
+const BLOCK_REASONS = ['None', 'Frozen', 'NotAllowlisted', 'ZeroAmount', 'AmountTooLarge', 'QueueFull'] as const
+
+/** What `pay` did with a ref. A Queued payment waits under `id` for the owner's approvePending or declinePending. */
+export type Payment = { payee: Address; amount: bigint } & (
+  | { outcome: 'Paid' }
+  | { outcome: 'Queued'; id: bigint; reason: (typeof QUEUE_REASONS)[number] }
+  | { outcome: 'Blocked'; reason: (typeof BLOCK_REASONS)[number] }
+)
+
+/** The outcome the account recorded for `ref` in this receipt, or undefined if `pay` reverted or never ran. */
+export function paymentOf(receipt: TransactionReceipt, account: Address, ref: Hash): Payment | undefined {
+  const logs = receipt.logs.filter((log) => isAddressEqual(log.address, account))
+  const normalizedRef = ref.toLowerCase()
+  for (const event of parseEventLogs({ abi: brakeAccountAbi, logs })) {
+    if (event.eventName === 'PaymentPaid' && event.args.ref === normalizedRef && !event.args.byOwner) {
+      return { outcome: 'Paid', payee: event.args.payee, amount: event.args.amount }
+    }
+    if (event.eventName === 'PaymentQueued' && event.args.ref === normalizedRef) {
+      const { payee, amount, id, reason } = event.args
+      return { outcome: 'Queued', payee, amount, id, reason: QUEUE_REASONS[reason]! }
+    }
+    if (event.eventName === 'PaymentBlocked' && event.args.ref === normalizedRef) {
+      const { payee, amount, reason } = event.args
+      return { outcome: 'Blocked', payee, amount, reason: BLOCK_REASONS[reason]! }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Submits one agent-lane `pay`. Blocked and Queued are outcomes, not failures: the UserOp still succeeds, so read
+ * `payment`. A reverted call emits no payment outcome for this operation.
+ */
+export async function submitPay({
+  payee,
+  amount,
+  ref,
+  ...submission
+}: {
+  client: PublicClient<Transport, Chain>
+  account: AgentAccount
+  payee: Address
+  amount: bigint
+  ref: Hash
+  submitter: Submitter
+}): Promise<SubmittedUserOperation & { payment: Payment | undefined }> {
+  const data = encodeFunctionData({ abi: brakeAccountAbi, functionName: 'pay', args: [payee, amount, ref] })
+  const submitted = await submitCall({ ...submission, data })
+  return { ...submitted, payment: paymentOf(submitted.receipt, submission.account.address, ref) }
+}
+
 async function prepareForBundler(
   client: PublicClient<Transport, Chain>,
-  account: OwnerAccount,
+  account: LaneAccount,
   data: Hex,
   bundler: BundlerClient,
 ) {
@@ -99,7 +165,7 @@ async function prepareForBundler(
  */
 async function prepareForSelf(
   client: PublicClient<Transport, Chain>,
-  account: OwnerAccount,
+  account: LaneAccount,
   data: Hex,
   beneficiary: Hex,
 ) {

@@ -6,22 +6,13 @@ import {
   encodePacked,
   type Hash,
   type Hex,
-  isAddressEqual,
   type PublicClient,
   size,
   type Transport,
 } from 'viem'
-import {
-  entryPoint07Abi,
-  entryPoint07Address,
-  getUserOperationHash,
-  toSmartAccount,
-  type UserOperation,
-} from 'viem/account-abstraction'
-import { readContract } from 'viem/actions'
+import { OWNER_LANE, toLaneAccount } from './lane-account.ts'
 
-/** BrakeAccount.Lane.Owner. It is the signature's first byte and the EntryPoint nonce key of every owner UserOp. */
-export const OWNER_LANE = 3
+export { OWNER_LANE, userOpHash } from './lane-account.ts'
 
 /**
  * Pinned instead of estimated: the stub signature fails verification, so a stub-based estimate skips the leaf bitmap
@@ -53,19 +44,6 @@ export const STUB_LMS_SIGNATURE = bytesToHex(
   }),
 )
 
-export function userOpHash(chainId: number, userOperation: UserOperation<'0.7'>): Hash {
-  return getUserOperationHash({
-    chainId,
-    entryPointAddress: entryPoint07Address,
-    entryPointVersion: '0.7',
-    userOperation,
-  })
-}
-
-const offChainSigning = () => {
-  throw new Error('a BrakeAccount owner signs only UserOperations; use approveHash for ERC-1271')
-}
-
 /** A viem smart account for BrakeAccount's owner lane. Each UserOp makes exactly one call into the account itself. */
 export function toOwnerAccount({
   client,
@@ -78,37 +56,19 @@ export function toOwnerAccount({
   publicKey: Hex
   signLms: LmsSigner
 }) {
-  return toSmartAccount({
+  return toLaneAccount({
     client,
-    entryPoint: { abi: entryPoint07Abi, address: entryPoint07Address, version: '0.7' },
-    getAddress: async () => address,
-    async encodeCalls(calls) {
-      const [call] = calls
-      if (calls.length !== 1 || !isAddressEqual(call!.to, address) || (call!.value ?? 0n) !== 0n) {
-        throw new Error('a BrakeAccount owner UserOp makes exactly one call, to the account itself, with no value')
-      }
-      return call!.data ?? '0x'
-    },
-    decodeCalls: async (data) => [{ to: address, data }],
-    getFactoryArgs: async () => ({ factory: undefined, factoryData: undefined }),
-    getNonce: () =>
-      readContract(client, {
-        abi: entryPoint07Abi,
-        address: entryPoint07Address,
-        functionName: 'getNonce',
-        args: [address, BigInt(OWNER_LANE)],
-      }),
-    getStubSignature: async () => ownerSignature(publicKey, STUB_LMS_SIGNATURE),
-    signMessage: offChainSigning,
-    signTypedData: offChainSigning,
-    async signUserOperation({ chainId = client.chain.id, ...userOperation }) {
-      const lmsSignature = await signLms(userOpHash(chainId, { ...userOperation, sender: address }))
+    address,
+    lane: OWNER_LANE,
+    stubSignature: ownerSignature(publicKey, STUB_LMS_SIGNATURE),
+    async sign(userOpHash) {
+      const lmsSignature = await signLms(userOpHash)
       if (size(lmsSignature) !== SIGNATURE_BYTES) {
         throw new Error(`the LMS signer returned ${size(lmsSignature)} bytes, not ${SIGNATURE_BYTES}`)
       }
       return ownerSignature(publicKey, lmsSignature)
     },
-    userOperation: { estimateGas: async () => ({ verificationGasLimit: OWNER_VERIFICATION_GAS_LIMIT }) },
+    verificationGasLimit: OWNER_VERIFICATION_GAS_LIMIT,
   })
 }
 

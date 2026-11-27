@@ -1,5 +1,6 @@
 // Spike B: deploy, create an account for the public LMS test key, submit one owner-lane setAllowance UserOp signed
-// with packages/lms, check its events and leaf, and check that replaying its signature is refused.
+// with packages/lms, check its events and leaf, and check that replaying its signature is refused. On the fork it
+// then mints tUSD8 to the account, pays a shop through the agent lane and freezes through the guardian lane.
 //   node scripts/rehearse-spike-b.ts                         on a fresh anvil fork of Aevum, SUBMIT_MODE=self
 //   node scripts/rehearse-spike-b.ts --live --account <name> on the chain at RPC_URL; see docs/runbook.md
 import { spawn, spawnSync } from 'node:child_process'
@@ -22,9 +23,11 @@ import {
   http,
   isAddressEqual,
   keccak256,
+  parseAbi,
   parseEther,
   parseEventLogs,
   slice,
+  stringToHex,
   zeroHash,
 } from 'viem'
 import { mnemonicToAccount, privateKeyToAccount } from 'viem/accounts'
@@ -37,9 +40,11 @@ import {
 import { estimateGas, readContract, simulateContract } from 'viem/actions'
 import { brakeAccountAbi, brakeAccountFactoryAbi } from '../src/abi.ts'
 import { AEVUM_BUNDLER_URL, aevum } from '../src/chain.ts'
+import { toAgentAccount, toGuardianAccount } from '../src/ecdsa-account.ts'
 import { toOwnerAccount } from '../src/owner-account.ts'
-import { type Submitter, type SubmitMode, submitOwnerCall } from '../src/submit.ts'
+import { type Submitter, type SubmitMode, submitCall, submitPay } from '../src/submit.ts'
 import { deployContracts } from './deploy.ts'
+import { mintOnFork } from './fork-fixture.ts'
 
 const live = process.argv.includes('--live')
 const accountName = process.argv[process.argv.indexOf('--account') + 1]
@@ -164,14 +169,15 @@ if (mode === 'self') {
 
 const shops: Address[] = ['0x000000000000000000000000000000000000c0ff', '0x000000000000000000000000000000000000b00c']
 const allowance = {
-  sessionKey: '0x00000000000000000000000000000000000a9e47',
+  // On the fork the session key is a dev key, so the agent lane can sign. A live run only sets the allowance.
+  sessionKey: live ? '0x00000000000000000000000000000000000a9e47' : anvilAccount(4).address,
   validUntil: 1_800_000_000,
   perPaymentCap: 5_000_000n,
   dailyCap: 20_000_000n,
   maxBlockedPerDay: 3,
 } as const
 const data = encodeFunctionData({ abi: brakeAccountAbi, functionName: 'setAllowance', args: [allowance, shops, []] })
-const result = await submitOwnerCall({ client, account, data, submitter })
+const result = await submitCall({ client, account, data, submitter })
 const { userOperation } = result
 
 check(result.success, 'the owner UserOp executed (UserOperationEvent.success)')
@@ -217,6 +223,61 @@ check(
   reason === 'AA23 reverted' && refusal?.errorName === 'LeafUsed' && refusal.args[0] === BigInt(q!),
   `the replay is refused with FailedOpWithRevert(0, "AA23 reverted", LeafUsed(${q}))`,
 )
+
+if (!live) {
+  const token = deployment.record.token
+  const erc20Abi = parseAbi(['function balanceOf(address) view returns (uint256)'])
+  const balanceOf = (holder: Address) =>
+    readContract(client, { abi: erc20Abi, address: token, functionName: 'balanceOf', args: [holder] })
+  const read = <name extends 'spentToday' | 'guardian'>(functionName: name) =>
+    readContract(client, { abi: brakeAccountAbi, address, functionName })
+  const funding = allowance.dailyCap
+  await mintOnFork({ rpcUrl, token, to: address, amount: funding })
+  check((await balanceOf(address)) >= funding, `the fork minted ${funding} units of tUSD8 to the account`)
+
+  const [shop] = shops as [Address]
+  const amount = 1_000_000n
+  const ref = keccak256(stringToHex('spike-b/pay/1'))
+  const [accountBefore, shopBefore] = await Promise.all([balanceOf(address), balanceOf(shop)])
+  const agent = await toAgentAccount({ client, address, sessionKey: anvilAccount(4) })
+  const paid = await submitPay({ client, account: agent, payee: shop, amount, ref, submitter })
+  check(paid.success, 'the agent UserOp executed (UserOperationEvent.success)')
+  check(
+    paid.payment?.outcome === 'Paid' && isAddressEqual(paid.payment.payee, shop) && paid.payment.amount === amount,
+    `PaymentPaid was emitted for ${amount} units to the shop`,
+  )
+  const [accountAfter, shopAfter] = await Promise.all([balanceOf(address), balanceOf(shop)])
+  check(
+    shopAfter - shopBefore === amount && accountBefore - accountAfter === amount,
+    'tUSD8 moved the amount from the account to the shop',
+  )
+  const [outcome] = await readContract(client, {
+    abi: brakeAccountAbi,
+    address,
+    functionName: 'receiptOf',
+    args: [ref],
+  })
+  check(outcome === 1 && (await read('spentToday')) === amount, 'receiptOf(ref) is Paid and spentToday is the amount')
+
+  const freezeSeconds = 60 * 60
+  const guardianAccount = await toGuardianAccount({ client, address, guardian: anvilAccount(3) })
+  const frozen = await submitCall({
+    client,
+    account: guardianAccount,
+    data: encodeFunctionData({ abi: brakeAccountAbi, functionName: 'freeze', args: [freezeSeconds] }),
+    submitter,
+  })
+  check(frozen.success, 'the guardian UserOp executed (UserOperationEvent.success)')
+  const { timestamp } = await client.getBlock({ blockNumber: frozen.receipt.blockNumber })
+  check(
+    (await read('guardian')).frozenUntil === timestamp + BigInt(freezeSeconds),
+    'the agent is frozen for an hour from the block of the freeze',
+  )
+  console.log(`
+agent pay             ${paid.receipt.gasUsed} gas in ${paid.transactionHash}, actualGasUsed ${paid.actualGasUsed}
+                      limits: verification ${paid.userOperation.verificationGasLimit}, call ${paid.userOperation.callGasLimit}, preVerification ${paid.userOperation.preVerificationGas}
+guardian freeze       ${frozen.receipt.gasUsed} gas in ${frozen.transactionHash}, actualGasUsed ${frozen.actualGasUsed}`)
+}
 
 const lmsSignature = slice(userOperation.signature, 59)
 const verifyGas = (signature: Hex) =>

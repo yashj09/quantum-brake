@@ -14,7 +14,8 @@ The script starts `anvil --fork-url https://rpc-test.qday.info`, so the fork has
 2. Creates a `BrakeAccount` through the factory for the public LMS test key in `packages/lms/scripts/test-key.ts`, with a guardian that may freeze for at most 7 days, and deposits 0.005 tQDAY for it in the EntryPoint.
 3. Builds a `setAllowance` UserOp with `packages/brake-sdk`, signs it with `packages/lms`, and sends it with `SUBMIT_MODE=self` (`EntryPoint.handleOps` from a relayer).
 4. Checks that the account emitted `AllowanceSet` and `OwnerKeyUsed`, that `isLeafUsed(q)` is true, and that the SDK's userOpHash equals `EntryPoint.getUserOpHash`. It then replays the same signed UserOp with `eth_call` and checks that the EntryPoint refuses it with `FailedOpWithRevert(0, "AA23 reverted", LeafUsed(q))`.
-5. Prints the userOpHash, the transaction hash and the gas.
+5. Funds the account with tUSD8 on the local fork, sends an agent payment, and checks the token balances and payment receipt. It then sends a guardian UserOp and checks the freeze expiry.
+6. Prints the owner UserOp hash, transaction hashes and gas measurements.
 
 Every check prints a line that starts with `ok`. The script exits with an error at the first check that fails.
 

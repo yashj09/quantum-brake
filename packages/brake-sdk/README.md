@@ -1,6 +1,6 @@
 # @quantum-brake/brake-sdk
 
-viem helpers for `BrakeAccount` on Aevum: the chain, the contract ABIs, the UserOp fee rule, an owner-lane smart account and a submitter. The SDK never holds the owner's LMS key. The caller passes a signer callback.
+viem helpers for `BrakeAccount` on Aevum: the chain, contract ABIs, UserOp fees, smart accounts for each lane, and submission. Callers supply the signers.
 
 ## API
 
@@ -11,6 +11,10 @@ viem helpers for `BrakeAccount` on Aevum: the chain, the contract ABIs, the User
 | `userOperationFees(baseFee, bundlerTip?)` | Returns `maxPriorityFeePerGas = max(1.1 × bundlerTip, 1 gwei)` and `maxFeePerGas = 2 × baseFee + maxPriorityFeePerGas`. |
 | `estimateUserOperationFees(client, bundler?)` | Reads the base fee and `rundler_maxPriorityFeePerGas`, and falls back to a 1 gwei tip when the bundler does not answer. |
 | `toOwnerAccount({ client, address, publicKey, signLms })` | A viem smart account for the owner lane. See below. |
+| `toAgentAccount({ client, address, sessionKey })` | Signs `pay` UserOps with the configured session key and uses nonce key 1. |
+| `toGuardianAccount({ client, address, guardian })` | Signs `freeze` and `sweep` UserOps with the guardian key and uses nonce key 2. |
+| `submitCall({ client, account, data, submitter })` | Builds and submits a UserOp through the given lane and returns its receipt and execution result. |
+| `submitPay({ client, account, payee, amount, ref, submitter })` | Submits an agent payment and reads its `Paid`, `Queued`, or `Blocked` outcome from the receipt. |
 | `submitOwnerCall({ client, account, data, submitter })` | Builds, signs and submits one owner UserOp, waits for it, and returns the signed UserOp, its hash, the transaction and the `UserOperationEvent` result. |
 
 `toOwnerAccount` encodes each UserOp the way `BrakeAccount` validates it:
