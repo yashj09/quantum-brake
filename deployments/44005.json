@@ -1,0 +1,19 @@
+{
+  "chainId": 44005,
+  "entryPoint": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+  "token": "0x456569838f1d43009A91ebA4263147Afd7233483",
+  "contracts": {
+    "LmsVerifier": {
+      "address": "0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd",
+      "deployTx": "0xa00836375ea50f5fa8a47f698cc19dfe3968bc3b93b876fab879f2f01b353886",
+      "blockNumber": 4258049,
+      "codeHash": "0xfe04642d3b95f24fa1b45174d20f4a68a5ba3c0112577d4ee199eb23b749d7c9"
+    },
+    "BrakeAccountFactory": {
+      "address": "0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13",
+      "deployTx": "0x29dae0f57bb27b75ab235e444fb89e992102fd0ced08ec1d970d8a64c01d6230",
+      "blockNumber": 4258050,
+      "codeHash": "0x517829849466624036b363ee21eb8d50033cacd4a6e3899fecbec8474c573d6c"
+    }
+  }
+}

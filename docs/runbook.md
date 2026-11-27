@@ -62,6 +62,21 @@ This runs the same steps as the fork rehearsal on live Aevum, with these differe
 
 The replay check is an `eth_call`, so it sends nothing. If the bundler refuses the UserOp, rerun with `SUBMIT_MODE=self` and a funded `RELAYER_PRIVATE_KEY` in the environment, and record the bundler's error.
 
+### Live Spike B result
+
+On 2026-11-27, the QDay bundler accepted the LMS-signed `setAllowance` UserOp on Aevum (`44005`). `UserOperationEvent.success` was true, `AllowanceSet` and `OwnerKeyUsed` were emitted, and leaf 0 was marked used. The read-only replay check returned `LeafUsed(0)`. The UserOp used 479,525 gas and cost 0.000527477503356675 tQDAY from the EntryPoint deposit.
+
+| Item | Aevum evidence |
+|---|---|
+| Contract deployment | [Verifier and factory deployment record](../deployments/44005.json) |
+| Disposable account | `0xdcE0298Aa02634B5cA6bE98B8AEAcC1Ea0Fff88F` |
+| Account creation | [Transaction](https://explorer-test.qday.info/tx/0xca880a5470e3d681b5a569d19ea092a594b855967bc25d88d35ce6eeecf4443f) |
+| EntryPoint deposit | [Transaction](https://explorer-test.qday.info/tx/0xc818527d6dfda108ef2d30d1d26bc6d2a6cdf54485b6074de7ab2e723ae77538) |
+| `setAllowance` UserOp hash | `0x717fe32311938eb8b6694403be890d9b4a07849633783c48548f85b9c3eb23ab` |
+| `handleOps` receipt, block 4258072 | [Transaction](https://explorer-test.qday.info/tx/0x0aa6d5f63faab78625e090fca31cca23de866a23b8626daab62c276aec26afce) |
+
+The disposable account used the public LMS test key and the hackathon deployer address as both its safe and its guardian. Create a separate account with your own LMS, safe and guardian keys for any demo that needs to hold funds.
+
 ## What it costs
 
 Gas measured on the anvil fork on 2026-11-26. The tQDAY figures are estimates at 1.2 gwei, which is what Aevum's `eth_maxPriorityFeePerGas` returned that day. The base fee was 7 wei, and the block gas limit 30,000,000.

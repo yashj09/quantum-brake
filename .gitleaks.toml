@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public Aevum tUSD8 contract address in the deployment record"
+condition = "AND"
+paths = ['''^deployments/44005\.json$''']
+regexes = ['''^0x456569838f1d43009A91ebA4263147Afd7233483$''']
