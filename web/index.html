@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Give your AI agent a spending allowance. Quantum Brake enforces payment limits and verifies owner approvals on QDay Aevum.">
+  <meta name="theme-color" content="#f1f5fa">
+  <title>Quantum Brake — An allowance for your AI agent</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/receipt.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header frame">
+    <a class="brand" href="/" aria-label="Quantum Brake home">
+      <img src="/favicon.svg" alt="" width="36" height="36">
+      <span>Quantum Brake</span>
+    </a>
+    <nav aria-label="Main"><a href="#proof">On-chain proof</a></nav>
+  </header>
+  <main id="main">
+    <section class="hero frame" aria-labelledby="headline">
+      <div class="hero-copy">
+        <h1 id="headline">Give your AI agent a spending allowance.</h1>
+        <p>Pip pays the shops you approve, within the limits you set. Bigger payments wait for your approval.</p>
+        <a class="button" href="#receipt-preview" data-demo-link>Try the demo</a>
+      </div>
+      <div class="preview" id="receipt-preview" tabindex="-1" aria-label="Interactive payment preview">
+        <div class="preview-header">
+          <span>Pip’s wallet</span>
+          <span class="preview-tag">Illustrative preview</span>
+        </div>
+        <div class="receipt-stage">
+          <div class="receipt" id="receipt" data-state="paid" role="status" aria-atomic="true">
+            <div class="receipt-top">
+              <span class="merchant" id="merchant">Corner Café</span>
+              <span class="status" id="payment-status">Paid</span>
+            </div>
+            <div class="amount"><span id="payment-amount">0.05</span> <span class="currency">tUSD8</span></div>
+            <p id="payment-reason">An approved shop, within your 0.25 tUSD8 payment limit.</p>
+          </div>
+        </div>
+        <div class="limits" aria-label="Example wallet limits">
+          <div><span>Per payment</span><strong>0.25 tUSD8</strong></div>
+          <div><span>Daily limit</span><strong>2.00 tUSD8</strong></div>
+        </div>
+        <div class="preview-footer">
+          <p id="examples-label">Explore a payment outcome</p>
+          <div class="outcomes" role="group" aria-labelledby="examples-label">
+            <button type="button" data-outcome="paid" aria-controls="receipt" aria-pressed="true">Paid</button>
+            <button type="button" data-outcome="blocked" aria-controls="receipt" aria-pressed="false">Blocked</button>
+            <button type="button" data-outcome="approval" aria-controls="receipt" aria-pressed="false">Needs approval</button>
+          </div>
+        </div>
+        <noscript><p class="no-script">Enable JavaScript to explore the other payment outcomes.</p></noscript>
+      </div>
+    </section>
+    <section class="controls frame" aria-labelledby="controls-title">
+      <h2 id="controls-title">What you control</h2>
+      <dl>
+        <div><dt>Where Pip spends</dt><dd>You pick the shops. If Pip tries to pay a different address, the wallet blocks it.</dd></div>
+        <div><dt>How much Pip spends</dt><dd>Set a limit for each payment and for the day. A payment over either limit waits for you.</dd></div>
+        <div><dt>Who can approve</dt><dd>Your vault key approves the exact shop and amount. Aevum verifies the post-quantum owner signature on-chain.</dd></div>
+      </dl>
+    </section>
+    <section class="proof frame" id="proof" aria-labelledby="proof-title">
+      <div class="proof-content">
+        <div>
+          <h2 id="proof-title">Built on QDay Aevum.</h2>
+          <p>The QDay bundler included our LMS-signed allowance setup on Aevum testnet. Open the receipt to verify the transaction.</p>
+        </div>
+        <a class="button button-outline" href="https://explorer-test.qday.info/tx/0x0aa6d5f63faab78625e090fca31cca23de866a23b8626daab62c276aec26afce">View Aevum receipt</a>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer frame">
+    <span>Quantum Brake</span>
+    <span>QDay Aevum Builder Challenge</span>
+  </footer>
+</body>
+</html>
