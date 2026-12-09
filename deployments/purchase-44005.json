@@ -1,0 +1,73 @@
+{
+  "chainId": 44005,
+  "environment": "aevum",
+  "account": "0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f",
+  "merchant": "0x33014845047C61CCF1672b7F6766C5Cc00999C09",
+  "submission": "bundler",
+  "created": "0x5c9999deac222c2d2a62f4edc5a6bdf2b6daec0ca96d405b0a8fcff1ef5ceede",
+  "allowance": "0xb315afe9ccab11ffabe51caeaaa8feba374fdaad4eb11f45856fadef90e659c9",
+  "paid": {
+    "amount": "50000",
+    "quoteRef": "0xa70aa3623ae78027c2956a337f8a13ea01ff7325f4218ec91b403c1b6a784c02",
+    "settlementTx": "0xa705473bca8dc42a27233c05f5febe4b4e320ce82e86df17d5b74bb14321c4e9",
+    "report": {
+      "chainId": 44005,
+      "settlementBlock": "5297137",
+      "blockTime": "2026-12-09T16:53:05.000Z",
+      "transactionsInBlock": 1
+    }
+  },
+  "blocked": {
+    "tx": "0x05df19906e88fa8cfc5eea6454c6517d5d7b73e6c18c3d5135a7a5092babd0ce",
+    "ref": "0x5058a0fed218edceb6e6d9be72af235d02a14c347b339210a4b66c015bfb6464",
+    "reason": "NotAllowlisted"
+  },
+  "queued": {
+    "tx": "0x619d7e81db014e29952a9f4dc1c0f225f3bcafd0951e2ef8b16331a202080f5a",
+    "ref": "0x491890282deed6d9c4e75e84cc33b6b4895c18aeebf6ae49576f565655b7515b",
+    "pendingId": "1"
+  },
+  "approved": {
+    "amount": "500000",
+    "quoteRef": "0x491890282deed6d9c4e75e84cc33b6b4895c18aeebf6ae49576f565655b7515b",
+    "settlementTx": "0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8",
+    "report": {
+      "chainId": 44005,
+      "settlementBlock": "5297179",
+      "blockTime": "2026-12-09T16:53:47.000Z",
+      "transactionsInBlock": 1,
+      "blocks": [
+        {
+          "number": "5297179",
+          "timestamp": 1796835227,
+          "gasUsed": "339853",
+          "transactions": 1
+        },
+        {
+          "number": "5297178",
+          "timestamp": 1796835226,
+          "gasUsed": "0",
+          "transactions": 0
+        },
+        {
+          "number": "5297177",
+          "timestamp": 1796835225,
+          "gasUsed": "0",
+          "transactions": 0
+        },
+        {
+          "number": "5297176",
+          "timestamp": 1796835224,
+          "gasUsed": "0",
+          "transactions": 0
+        },
+        {
+          "number": "5297175",
+          "timestamp": 1796835223,
+          "gasUsed": "0",
+          "transactions": 0
+        }
+      ]
+    }
+  }
+}
