@@ -77,6 +77,25 @@ On 2026-11-27, the QDay bundler accepted the LMS-signed `setAllowance` UserOp on
 
 The disposable account used the public LMS test key and the hackathon deployer address as both its safe and its guardian. Create a separate account with your own LMS, safe and guardian keys for any demo that needs to hold funds.
 
+## Rehearse the reference-provider purchase
+
+Run the fork in one terminal and the purchase runner in another:
+
+```sh
+anvil --fork-url https://rpc-test.qday.info --hardfork shanghai --chain-id 44005 --port 8645 --silent
+node packages/brake-sdk/scripts/purchase-demo.ts
+```
+
+The runner creates an ephemeral owner and agent and uses the deployed factory on the fork. The agent buys a block activity summary for 0.05 tUSD8, receives a refusal for an unapproved recipient, and queues a five-block report for 0.50 tUSD8. The reference provider verifies the account’s `PaymentPaid` event and the corresponding tUSD8 transfer before generating each report. It refuses to fulfill the queued request before settlement. The owner signs the exact pending payment, and fetching the result again verifies the same receipt without submitting another transaction. Fork evidence stays in `deployments/fork/`.
+
+To record the same flow on Aevum testnet, use a dedicated testnet-only funder with at least 0.02 tQDAY and 0.55 tUSD8. Store its key in a private file outside the repository and supply its path through `QB_FUNDER_FILE`:
+
+```sh
+QB_FUNDER_FILE=/absolute/path/to/secret node packages/brake-sdk/scripts/purchase-demo.ts --live
+```
+
+The reference provider uses the funder as its payee, safe, and guardian. The run uses the QDay bundler by default. To run through EntryPoint directly from the funder, set `SUBMIT_MODE=self`. The LMS key lives in the runner process, and the account is disposable. The runner prints the account address on creation and writes `deployments/purchase-44005.json` after a successful live run.
+
 ## What it costs
 
 Gas measured on the anvil fork on 2026-11-26. The tQDAY figures are estimates at 1.2 gwei, which is what Aevum's `eth_maxPriorityFeePerGas` returned that day. The base fee was 7 wei, and the block gas limit 30,000,000.
