@@ -28,6 +28,12 @@ viem helpers for `BrakeAccount` on Aevum: the chain, contract ABIs, UserOp fees,
 
 `submitter` is `{ mode: 'bundler', bundler }` for a viem bundler client, or `{ mode: 'self', relayer }` for a wallet client that calls `EntryPoint.handleOps` itself.
 
+## Verify a merchant payment
+
+Use `paymentRef({ chainId, account, token, payee, amount, item })` when publishing a quote. Pass the same quote terms and a settlement transaction hash to `verifyPayment(client, { txHash, account, token, payee, amount, ref })`. Amounts are bigint values in token base units. The verifier requires a successful receipt with one matching account settlement event and one matching transfer from the account to the merchant. The success result includes `byOwner` and `blockNumber`.
+
+For a reference-only lookup, `readPaymentReceipt` returns the outcome and resolves queued payments against their pending status, and `findPaymentTransaction` searches for the event's transaction hash. Verify the resulting transaction before delivering.
+
 ## Scripts
 
 | Command | What it does |
@@ -36,4 +42,5 @@ viem helpers for `BrakeAccount` on Aevum: the chain, contract ABIs, UserOp fees,
 | `pnpm test:live` | Checks the SDK's userOpHash against `EntryPoint.getUserOpHash` on live Aevum with a read-only `eth_call`. Kept out of `pnpm test` and CI because it needs the network. |
 | `pnpm gen:abi` | Rewrites `src/abi.ts` from `contracts/out`. Run `forge build` first. |
 | `pnpm deploy:contracts --rpc-url <url> <forge signer flags>` | Runs `Deploy.s.sol` and writes the deployment record. See `docs/runbook.md`. |
+| `pnpm verify:bytecode` (repository root) | Builds artifacts and checks the live runtime bytecode, deployment transactions and immutable values. Records results in `deployments/verification.md`. |
 | `pnpm rehearse:spike-b` | Runs Spike B on an anvil fork of Aevum. See `docs/runbook.md`. |

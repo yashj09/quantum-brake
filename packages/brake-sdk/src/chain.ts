@@ -19,4 +19,4 @@ export const aevum = defineChain({
 })
 
 export const AEVUM_BUNDLER_URL = 'https://bundler.qday.info'
-export const AEVUM_TUSD8 = '0x456569838f1d43009A91ebA4263147Afd7233483'
+export const AEVUM_TUSD8 = '0x456569838f1d43009A91ebA4263147Afd7233483' as const

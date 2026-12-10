@@ -10,6 +10,7 @@
     "build:contracts": "cd contracts && forge build",
     "test:contracts": "cd contracts && forge test && FOUNDRY_PROFILE=ffi forge test",
     "check:shanghai": "pnpm build:contracts && bash scripts/check-shanghai.sh contracts/out",
+    "verify:bytecode": "forge build --root contracts --ast --skip test --skip script && node packages/brake-sdk/scripts/verify-bytecode.ts",
     "test": "pnpm -r --if-present test",
     "deploy:contracts": "pnpm --filter @quantum-brake/brake-sdk deploy:contracts",
     "rehearse:spike-b": "pnpm --filter @quantum-brake/brake-sdk rehearse:spike-b"

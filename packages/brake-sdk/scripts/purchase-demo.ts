@@ -10,7 +10,7 @@ import { generatePrivateKey, mnemonicToAccount, privateKeyToAccount } from 'viem
 import { createBundlerClient, entryPoint07Abi, entryPoint07Address } from 'viem/account-abstraction'
 import {
   AEVUM_BUNDLER_URL, aevum, brakeAccountAbi, brakeAccountFactoryAbi,
-  submitCall, submitPay, toAgentAccount, toOwnerAccount, type Submitter,
+  paymentRef, submitCall, submitPay, toAgentAccount, toOwnerAccount, verifyPayment, type Submitter,
 } from '../src/index.ts'
 import { mintOnFork } from './fork-fixture.ts'
 import deployment from '../../../deployments/44005.json' with { type: 'json' }
@@ -110,10 +110,8 @@ assert.ok(allowance.success, 'Allowance setup failed')
 
 function quote(tier: keyof typeof prices) {
   const amount = prices[tier]
-  const ref = keccak256(encodeAbiParameters(
-    parseAbiParameters('uint256, address, address, address, uint256, string'),
-    [BigInt(aevum.id), address, token, merchant, amount, 'aevum-health/v1/' + tier],
-  ))
+  const ref = paymentRef({ chainId: aevum.id, account: address, token, payee: merchant, amount,
+    item: 'aevum-health/v1/' + tier })
   return { tier, amount, ref }
 }
 
@@ -129,20 +127,12 @@ function outgoingTransfers(receipt: TransactionReceipt) {
 }
 
 async function fulfill(order: Quote, tx: TransactionReceipt['transactionHash'], byOwner: boolean) {
-  const receipt = await client.getTransactionReceipt({ hash: tx })
-  assert.equal(receipt.status, 'success')
-  const payments = parseEventLogs({
-    abi: brakeAccountAbi, eventName: 'PaymentPaid',
-    logs: receipt.logs.filter((log) => isAddressEqual(log.address, address)),
+  const verified = await verifyPayment(client, {
+    txHash: tx, account: address, token, payee: merchant, amount: order.amount, ref: order.ref,
   })
-  assert.ok(payments.some(({ args }) =>
-    args.ref === order.ref && isAddressEqual(args.payee, merchant)
-    && args.amount === order.amount && args.byOwner === byOwner,
-  ), 'The quote has no matching settlement event')
-  assert.equal(outgoingTransfers(receipt).filter(({ args }) =>
-    isAddressEqual(args.to, merchant) && args.value === order.amount,
-  ).length, 1, 'Expected one matching tUSD8 transfer')
-  const settledBlock = await client.getBlock({ blockNumber: receipt.blockNumber })
+  assert.ok(verified.ok, verified.ok ? undefined : `The quote has no matching settlement event or transfer: ${verified.reason}`)
+  assert.equal(verified.byOwner, byOwner)
+  const settledBlock = await client.getBlock({ blockNumber: verified.blockNumber })
   const summary = {
     chainId: aevum.id,
     settlementBlock: settledBlock.number.toString(),

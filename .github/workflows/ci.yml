@@ -45,6 +45,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Test
         run: pnpm -r test
+      - name: Build static site
+        run: pnpm --filter @quantum-brake/web build
 
   secrets:
     runs-on: ubuntu-latest
