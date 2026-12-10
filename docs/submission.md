@@ -59,4 +59,4 @@ The intended users are people and small teams that let agents buy data. A propos
 
 [Live site](https://quantum-brake.vercel.app/) · [Approval app](https://quantum-brake.vercel.app/app/) · [Finished demo](https://quantum-brake.vercel.app/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&demo=1) · [For agents](https://quantum-brake.vercel.app/agents/) · [For shops](https://quantum-brake.vercel.app/merchants/) · [On-chain proof](https://quantum-brake.vercel.app/proof/) · [Repository](https://github.com/yashj09/quantum-brake) · [Developer feedback](https://github.com/yashj09/quantum-brake/blob/main/FEEDBACK.md)
 
-Demo video: TODO-VIDEO-URL
+Demo video: https://youtu.be/4K1C58uKc-I
