@@ -440,6 +440,10 @@ main > .section:last-child { padding-bottom: var(--section-gap-s); }
   .ledger > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
   .ledger dd + dd { justify-self: start; }
 }
+/* The two guide links are also in the footer, so they leave the header first. */
+@media (max-width: 52rem) {
+  .site-header nav .nav-wide { display: none; }
+}
 @media (max-width: 40rem) {
   :root { --gutter: 16px; --section-gap-s: 64px; --gap-columns: 16px; }
   .site-header nav { gap: var(--space-md); }

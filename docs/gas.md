@@ -41,7 +41,7 @@ The chain-step count is the only input that changes the cost much. Verification 
 
 ## How it was measured
 
-- Command: `cd contracts && forge test --mt test_verifyGasStaysWithinTheSpikeABudget -vv`. The test fails if the worst case exceeds 400,000 gas or costs less than any fixture signature.
+- Command: `cd contracts && forge test --mt test_verifyGasStaysWithinTheSpikeABudget -vv`, the test in `contracts/test/LmsVerifier.t.sol`. The test fails if the worst case exceeds 400,000 gas or costs less than any fixture signature.
 - Tooling: forge 1.8.7 (commit 985eeea), solc 0.8.28, optimizer on with 200 runs, `via_ir = false`, `evm_version = "shanghai"`.
 - Metric: `vm.lastFrameGas().gasTotalUsed`, the gas spent inside the `verify` call frame. It leaves out the caller's cost to reach the verifier: 2,600 gas for a cold account access, plus copying the call data in the account.
 
@@ -84,7 +84,7 @@ Two limits for the SDK follow from this (inferred). First, `preVerificationGas` 
 
 ## How it was measured
 
-- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_ownerUserOpGas -vv`. Two runs gave identical numbers, because the signature is deterministic.
+- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_ownerUserOpGas -vv`, the test in `contracts/test-ffi/OwnerLaneLms.t.sol`. Two runs gave identical numbers, because the signature is deterministic.
 - Each part is a separate top-level call from one state snapshot. With Foundry's `isolate = true`, each such call runs as its own transaction with cold state, and `vm.lastFrameGas().gasTotalUsed` includes the 21,000 base and the calldata. The test subtracts both to get the gas inside the account. `LmsVerifier.verify` is a static call, which is not isolated, so its frame gas is execution only.
 - Calldata gas is 16 per nonzero byte and 4 per zero byte, counted over the ABI-encoded `handleOps` call.
 - Tooling: forge 1.8.7, solc 0.8.28, optimizer on with 200 runs, `evm_version = "shanghai"`, account-abstraction v0.7.0.
@@ -120,6 +120,6 @@ The separate execution figure is about 2,000 gas high for an agent payment, and 
 
 ## How it was measured
 
-- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_laneUserOpGas -vv`, on 2026-11-26. Two runs gave identical numbers.
+- Command: `cd contracts && FOUNDRY_PROFILE=ffi forge test --mt test_laneUserOpGas -vv`, the test in `contracts/test-ffi/LaneGas.t.sol`, on 2026-11-26. Two runs gave identical numbers.
 - Method and tooling are those of the owner UserOp above: the whole `handleOps` call, then `validateUserOp` alone, then the account call alone, each as its own transaction from the same state.
 - Each case starts from the state the earlier cases left: the first payment, then the queued payment, then the blocked payment have executed before the next case is measured.

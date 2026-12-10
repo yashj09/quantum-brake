@@ -108,7 +108,7 @@ pnpm --filter @quantum-brake/web exec playwright install chromium
 pnpm --filter @quantum-brake/web test:e2e
 ```
 
-The test writes screenshots to Playwright's results directory by default. Set `SCREENSHOT_DIR=../docs/media` to regenerate the repository screenshots, or add `--grep "phone onboarding"` to regenerate only the onboarding captures. Use `FORK_URL` or `FORK_BLOCK` to choose the fork source or pin a block in the browser rehearsal.
+The test writes screenshots to Playwright's results directory by default. Set `SCREENSHOT_DIR` to write the element captures to another folder, or add `--grep "phone onboarding"` to regenerate only the onboarding captures. Use `FORK_URL` or `FORK_BLOCK` to choose the fork source or pin a block in the browser rehearsal.
 
 ### Live rehearsal
 

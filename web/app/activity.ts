@@ -17,6 +17,9 @@ const blocked = ['', 'The agent is frozen', 'Not on your shop list', 'The amount
   'The amount is too large', 'The approval list is full']
 const queued = ['', 'over your per-payment limit', 'over your daily limit']
 
+// The visible pill text. The data-state attribute keeps the contract's outcome name.
+export const outcomeLabel = (kind: Activity['kind']) => kind === 'Queued' ? 'Held for you' : kind
+
 export function reasonText(kind: 'Blocked' | 'Queued', reason: number) {
   return (kind === 'Blocked' ? blocked : queued)[reason] || 'Reason unavailable'
 }

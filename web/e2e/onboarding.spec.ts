@@ -104,7 +104,8 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       await expect(page.locator('#trip-stranger')).toContainText('Blocked', timeout)
       await expect(page.locator('#trip-stranger')).toContainText('Not on your shop list')
       const blocked = await txFromLink(page.locator('#trip-stranger a'))
-      await expect(page.locator('#trip-full')).toContainText('Queued', timeout)
+      await expect(page.locator('#trip-full .pill')).toHaveText('Held for you', timeout)
+      await expect(page.locator('#trip-full .pill')).toHaveAttribute('data-state', 'Queued')
       const queued = await txFromLink(page.locator('#trip-full a'))
       await screenshot('#try-trip', 'trip')
       const focused = page.locator('#focused-payment')
@@ -124,6 +125,7 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       const approved = await operation('Approve payment')
       await expect(page.locator('#trip-full')).toContainText('Full report delivered', timeout)
       await expect(page.locator('#trip-full .pill')).toHaveText('Paid')
+      await expect(page.locator('#try-freeze-hint')).toBeVisible()
       await page.getByRole('button', { name: 'Dismiss' }).click()
       await screenshot('#try-trip', 'reports')
 

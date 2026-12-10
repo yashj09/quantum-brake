@@ -51,7 +51,7 @@ test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smok
     await page.getByLabel('Vault password', { exact: true }).fill('browser rehearsal password')
     await page.getByRole('button', { name: 'Unlock vault' }).click()
     await expect(page.locator('#approval-count')).toHaveText('1,024 of 1,024 approvals left')
-    await expect(page.locator('#activity-list')).toContainText('Queued', sendTimeout)
+    await expect(page.locator('#activity-list')).toContainText('Held for you', sendTimeout)
     const card = page.locator('#focused-payment')
     await expect(card).toContainText('over your per-payment limit')
     const approve = card.getByRole('button', { name: 'Approve with vault key' })

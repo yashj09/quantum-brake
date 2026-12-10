@@ -6,7 +6,7 @@ import { BaseError, encodeFunctionData, getAddress, isAddress, isAddressEqual, f
 import { entryPoint07Abi, entryPoint07Address } from 'viem/account-abstraction'
 import deployment from '../../deployments/44005.json' with { type: 'json' }
 import purchase from '../../deployments/purchase-44005.json' with { type: 'json' }
-import { groupActivity, type Activity } from './activity.ts'
+import { groupActivity, outcomeLabel, type Activity } from './activity.ts'
 import { loadConfig } from './demo-api.ts'
 import { History } from './history.ts'
 import { accountContract, bundler, client, explorer, readAccount } from './network.ts'
@@ -261,7 +261,7 @@ function renderAccount(current: View, account: AccountData) {
   el('agent-status').dataset.state = status
   el('status-bar').dataset.state = status
   text('freeze-until', {
-    Frozen: `Spending frozen until ${clock(guardian.frozenUntil)}.`,
+    Frozen: `Spending frozen until ${date(guardian.frozenUntil)}.`,
     Active: 'Your agent can spend within your limits.',
     Expired: 'The allowance has expired. Your agent cannot spend.',
     'No allowance': 'No allowance yet. Your agent cannot spend.',
@@ -438,7 +438,23 @@ function renderBanner() {
   const demo = params.get('demo') === '1' || isAddressEqual(current.address, finishedDemo)
   text('demo-title', demo ? 'Finished demo' : 'Read-only view')
   text('demo-story', story(current))
-  text('demo-note', el('vault-note').textContent ?? '')
+  text('demo-note', [el('vault-note').textContent ?? '', spentNote(current)].filter(Boolean).join(' '))
+}
+
+// A read-only account with nothing left: say where its tokens went, from its own Paid events.
+function spentNote({ account, history, historyReady }: View) {
+  if (!account || account.balance !== 0n || !historyReady || history.cursor !== null) return ''
+  const approvals = new Set(history.events.flatMap((event) => event.kind === 'Approved' ? [event.tx] : []))
+  let own = 0n
+  let approved = 0n
+  for (const event of history.events) {
+    if (event.kind !== 'Paid' || event.amount === undefined) continue
+    if (approvals.has(event.tx)) approved += event.amount
+    else own += event.amount
+  }
+  if (own + approved === 0n) return ''
+  const parts = [own ? `${amount(own)} paid on its own` : '', approved ? `${amount(approved)} after the owner’s approval` : ''].filter(Boolean)
+  return `All ${currency(own + approved)} was spent: ${parts.join(', ')}.`
 }
 
 function placeVault() {
@@ -485,7 +501,7 @@ function renderActivity(current: View) {
     const timeline = node('ol', '', 'timeline')
     for (const event of [...events].reverse()) {
       const step = node('li', '')
-      const chip = node('span', event.kind, 'pill')
+      const chip = node('span', outcomeLabel(event.kind), 'pill')
       chip.dataset.state = event.kind
       const when = node('time', event.time === undefined ? `Block ${event.block.toLocaleString()}` : clock(event.time))
       if (event.time !== undefined) when.dateTime = new Date(event.time * 1000).toISOString()

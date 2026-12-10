@@ -20,7 +20,7 @@
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="10.5" y="9" width="4" height="14" rx="1.5"/><rect x="17.5" y="9" width="4" height="14" rx="1.5"/></svg>
       <span>Quantum Brake</span>
     </a>
-    <nav aria-label="Main"><a class="nav-extra" href="#how">How it works</a><a class="nav-extra" href="/proof/">On-chain proof</a><a href="/app/">Approval app</a></nav>
+    <nav aria-label="Main"><a class="nav-extra" href="#how">How it works</a><a class="nav-extra nav-wide" href="/agents/">For agents</a><a class="nav-extra nav-wide" href="/merchants/">For shops</a><a class="nav-extra" href="/proof/">On-chain proof</a><a href="/app/">Approval app</a></nav>
   </header>
   <main id="main">
     <div class="hero-band">
@@ -32,7 +32,7 @@
           <a class="button button-primary" href="/app/">Try it: approve a payment</a>
           <a class="button" href="/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&amp;demo=1">See a finished demo</a>
         </div>
-        <p class="hero-note">Your approval is signed with a key built to survive quantum computers.</p>
+        <p class="hero-note">Your approval is signed with a key designed to resist quantum computers, and checked on QDay Aevum.</p>
       </div>
       <div class="stack" id="receipt-preview" data-state="paid">
         <div class="tray-float">
@@ -125,7 +125,7 @@
         </div>
         <div>
           <h3>Why post-quantum</h3>
-          <p>Your approvals are signed with a key built to survive quantum computers, so no one can fake your yes. The agent’s everyday key is ordinary; the limits keep it small.</p>
+          <p>Your approvals are signed with a key designed to resist quantum computers, so no one can forge your approval without your vault key. The agent’s everyday key is ordinary; the limits keep it small.</p>
         </div>
       </div>
     </section>
@@ -186,29 +186,29 @@
     <section class="section frame" id="proof" aria-labelledby="proof-title">
       <div class="section-head">
         <h2 id="proof-title">Real receipts from the test network</h2>
-        <p>One recorded run on QDay’s Aevum testnet. Each step is a transaction you can open.</p>
+        <p>Our newest live run on QDay’s Aevum testnet, with the app’s default limits. Each step is a transaction you can open.</p>
       </div>
       <div class="proof-grid">
         <ul class="labels">
           <li class="label">
             <span class="stamp stamp-paid">Paid</span>
-            <p>Basic report paid, 0.05 tUSD8.</p>
-            <a href="https://explorer-test.qday.info/tx/0xa705473bca8dc42a27233c05f5febe4b4e320ce82e86df17d5b74bb14321c4e9">Open the payment</a>
+            <p>Basic report, 0.01 tUSD8, inside the 0.02 limit.</p>
+            <a href="https://explorer-test.qday.info/tx/0x678e8a15a01a9fcb0aea2e3bfc0cb6b7ffd4625029eaed82d8f5735146027c39">Open the payment</a>
           </li>
           <li class="label">
             <span class="stamp stamp-blocked">Blocked</span>
-            <p>Address not on the list. No money moved.</p>
-            <a href="https://explorer-test.qday.info/tx/0x05df19906e88fa8cfc5eea6454c6517d5d7b73e6c18c3d5135a7a5092babd0ce">Open the attempt</a>
+            <p>0.01 tUSD8 to an address not on the list. No money moved.</p>
+            <a href="https://explorer-test.qday.info/tx/0x788ad18f073613f387dd426e7c14ae834a432bf6bca6356ec93269cf182f90da">Open the attempt</a>
           </li>
           <li class="label">
             <span class="stamp stamp-held">Held for you</span>
-            <p>Full report, 0.50 tUSD8, waiting for the owner.</p>
-            <a href="https://explorer-test.qday.info/tx/0x619d7e81db014e29952a9f4dc1c0f225f3bcafd0951e2ef8b16331a202080f5a">Open the hold</a>
+            <p>Full report, 0.05 tUSD8, over the 0.02 limit, waiting for the owner.</p>
+            <a href="https://explorer-test.qday.info/tx/0x3d660c849645a4fa289cab77253476021c27e7fb56756eb66ef0c480486de33b">Open the hold</a>
           </li>
           <li class="label">
             <span class="stamp">Approved</span>
-            <p>The owner’s post-quantum approval paid it.</p>
-            <a href="https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8">Open the approval</a>
+            <p>The owner’s post-quantum approval paid the held 0.05.</p>
+            <a href="https://explorer-test.qday.info/tx/0x32e8fc10cbd5cf1cc60e455e0fc4ccf5d030fab56cc269f8facfef41089b6939">Open the approval</a>
           </li>
         </ul>
         <div class="figure-block">

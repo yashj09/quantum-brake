@@ -20,7 +20,7 @@
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="10.5" y="9" width="4" height="14" rx="1.5"/><rect x="17.5" y="9" width="4" height="14" rx="1.5"/></svg>
       <span>Quantum Brake</span>
     </a>
-    <nav aria-label="Main"><a class="nav-extra" href="/agents/">For agents</a><a class="nav-extra" href="/merchants/">For shops</a><a class="nav-extra" href="/proof/" aria-current="page">On-chain proof</a><a href="/app/">Approval app</a></nav>
+    <nav aria-label="Main"><a class="nav-extra" href="/#how">How it works</a><a class="nav-extra nav-wide" href="/agents/">For agents</a><a class="nav-extra nav-wide" href="/merchants/">For shops</a><a class="nav-extra" href="/proof/" aria-current="page">On-chain proof</a><a href="/app/">Approval app</a></nav>
   </header>
   <main id="main">
     <section class="doc-hero frame" aria-labelledby="page-title">
@@ -36,12 +36,27 @@
         <h2 id="demo-title">The finished demo</h2>
         <p>The account behind <a href="/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&amp;demo=1">See a finished demo</a>, run with the app’s default limits: 0.02 tUSD8 a payment and 0.20 a day.</p>
         <ol class="ledger-rows">
+          <li><span class="stamp">Created</span><span>The account was created by the factory.<span class="row-meta">Block 5,351,267</span></span><a href="https://explorer-test.qday.info/tx/0x3cdb90ba747ead3696a2364f7cd3f0c34c3e3243914fc95ade541196762b0c4c"><span class="visually-hidden">Created, transaction </span>0x3cdb…0c4c</a></li>
           <li><span class="stamp">Limit set</span><span>The owner’s approval set the limits and the shop list.<span class="row-meta">Block 5,351,323</span></span><a href="https://explorer-test.qday.info/tx/0x53ccffbe29d3452bd7a8ac920cfcaa0eec2ce405284aa5306fbb3f38afdbb9dc"><span class="visually-hidden">Limit set, transaction </span>0x53cc…b9dc</a></li>
           <li><span class="stamp stamp-paid">Paid</span><span>Basic report, 0.01 tUSD8, paid by the agent on its own.<span class="row-meta">Block 5,351,331</span></span><a href="https://explorer-test.qday.info/tx/0x390ef86f1afc2f32a0334628c4c3bb0e37d2869d95e8c916fcd98955c2b998c0"><span class="visually-hidden">Paid, transaction </span>0x390e…98c0</a></li>
           <li><span class="stamp stamp-blocked">Blocked</span><span>0.01 tUSD8 to an address not on the list. No money moved.<span class="row-meta">Block 5,351,353</span></span><a href="https://explorer-test.qday.info/tx/0x9b1ed7db86d4b743b8ade80a2a7e230117fa4e8280e0600231998c081fc20152"><span class="visually-hidden">Blocked, transaction </span>0x9b1e…0152</a></li>
           <li><span class="stamp stamp-held">Held for you</span><span>Full report, 0.05 tUSD8, over the 0.02 limit.<span class="row-meta">Block 5,351,364</span></span><a href="https://explorer-test.qday.info/tx/0x2c375b6389e91af8d8a69b0c17dec9da0241a115d86a0d090aa07c47d99a27b3"><span class="visually-hidden">Held, transaction </span>0x2c37…27b3</a></li>
           <li><span class="stamp">Approved</span><span>The owner’s post-quantum approval paid the held 0.05.<span class="row-meta">Block 5,351,381</span></span><a href="https://explorer-test.qday.info/tx/0x3c34ac1ba4d65059d49af65f080c147e2725497b727d315c848c4dd863a312e1"><span class="visually-hidden">Approved, transaction </span>0x3c34…12e1</a></li>
           <li><span class="stamp stamp-frozen">Frozen</span><span>The guardian key froze all agent payments.<span class="row-meta">Block 5,351,388</span></span><a href="https://explorer-test.qday.info/tx/0x9b2e0f5fafc0d208be9629e22a09e71723fae880172619fda3eb4fd0d5f999cf"><span class="visually-hidden">Frozen, transaction </span>0x9b2e…99cf</a></li>
+        </ol>
+      </section>
+
+      <section class="doc-section" aria-labelledby="newest-title">
+        <h2 id="newest-title">The newest live run</h2>
+        <p>The full path through the app on 10 December 2026, 20:53:34 to 20:54:55 UTC: 81 seconds on-chain, every step sent through QDay’s bundler, with the onboarding defaults of 0.02 tUSD8 a payment and 0.20 a day. Account <a href="https://explorer-test.qday.info/address/0x0F2CE61A4d7f518B6D84026A25401b5A544Ac22C"><code>0x0F2CE61A4d7f518B6D84026A25401b5A544Ac22C</code></a>.</p>
+        <ol class="ledger-rows">
+          <li><span class="stamp">Created</span><span>The account was created.<span class="row-meta">Block 5,364,106</span></span><a href="https://explorer-test.qday.info/tx/0xac4a64edabba2bf73d5d145db3a1fbc2fbe8789683914881478ae90e7b6e4bae"><span class="visually-hidden">Created, transaction </span>0xac4a…4bae</a></li>
+          <li><span class="stamp">Limit set</span><span>The owner’s approval set 0.02 a payment and 0.20 a day.<span class="row-meta">Block 5,364,139</span></span><a href="https://explorer-test.qday.info/tx/0x9548b6822d2dce663aa43dd18b208efbe7554262f9313508e77bca6934e6085a"><span class="visually-hidden">Limit set, transaction </span>0x9548…085a</a></li>
+          <li><span class="stamp stamp-paid">Paid</span><span>Basic report, 0.01 tUSD8, paid by the agent on its own.<span class="row-meta">Block 5,364,146</span></span><a href="https://explorer-test.qday.info/tx/0x678e8a15a01a9fcb0aea2e3bfc0cb6b7ffd4625029eaed82d8f5735146027c39"><span class="visually-hidden">Paid, transaction </span>0x678e…7c39</a></li>
+          <li><span class="stamp stamp-blocked">Blocked</span><span>0.01 tUSD8 to an address not on the list. No money moved.<span class="row-meta">Block 5,364,153</span></span><a href="https://explorer-test.qday.info/tx/0x788ad18f073613f387dd426e7c14ae834a432bf6bca6356ec93269cf182f90da"><span class="visually-hidden">Blocked, transaction </span>0x788a…90da</a></li>
+          <li><span class="stamp stamp-held">Held for you</span><span>Full report, 0.05 tUSD8, over the 0.02 limit.<span class="row-meta">Block 5,364,157</span></span><a href="https://explorer-test.qday.info/tx/0x3d660c849645a4fa289cab77253476021c27e7fb56756eb66ef0c480486de33b"><span class="visually-hidden">Held, transaction </span>0x3d66…e33b</a></li>
+          <li><span class="stamp">Approved</span><span>The owner’s post-quantum approval paid the held 0.05.<span class="row-meta">Block 5,364,171</span></span><a href="https://explorer-test.qday.info/tx/0x32e8fc10cbd5cf1cc60e455e0fc4ccf5d030fab56cc269f8facfef41089b6939"><span class="visually-hidden">Approved, transaction </span>0x32e8…6939</a></li>
+          <li><span class="stamp stamp-frozen">Frozen</span><span>The guardian key froze all agent payments.<span class="row-meta">Block 5,364,180</span></span><a href="https://explorer-test.qday.info/tx/0xed33f3859be5fc1ff70214a01ae34ef71eef317c4430336dac0a9ae443e689f3"><span class="visually-hidden">Frozen, transaction </span>0xed33…89f3</a></li>
         </ol>
       </section>
 
@@ -66,8 +81,8 @@
           <div><dt>EntryPoint v0.7, the standard smart-account entry point</dt><dd><a href="https://explorer-test.qday.info/address/0x0000000071727De22E5E9d8BAf0edAc6f37da032">0x0000000071727De22E5E9d8BAf0edAc6f37da032</a></dd></div>
           <div><dt>tUSD8, the test dollar token</dt><dd><a href="https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483">0x456569838f1d43009A91ebA4263147Afd7233483</a></dd></div>
         </dl>
-        <h3>Verified on the explorer</h3>
-        <p>The explorer shows verified source code for the <a href="https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract">LmsVerifier</a>, the <a href="https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract">BrakeAccountFactory</a> and the <a href="https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract">recorded purchase account</a>. A separate check rebuilds the contracts locally and compares them byte for byte with the code on-chain: 1,464 bytes for the verifier, 14,872 for the factory and 12,963 for the account, all matching.</p>
+        <h3>Source on the explorer</h3>
+        <p>The explorer shows partially verified source code (a partial match, because the build omits CBOR metadata) for the <a href="https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract">LmsVerifier</a>, the <a href="https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract">BrakeAccountFactory</a> and the <a href="https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract">recorded purchase account</a>. A separate bytecode check rebuilds the contracts locally and compares them byte for byte with the code on-chain: 1,464 bytes for the verifier, 14,872 for the factory and 12,963 for the account, all matching.</p>
       </section>
 
       <section class="doc-section" id="gas" aria-labelledby="gas-title">
@@ -89,13 +104,15 @@
         <h3>How it was measured</h3>
         <ul>
           <li>Foundry tests: forge 1.8.7, solc 0.8.28, optimizer on at 200 runs, Shanghai rules, as Aevum runs them.</li>
-          <li>The signature figures are the gas used inside the verifier call alone.</li>
-          <li>The payment figures are whole transactions through a real EntryPoint, after refunds, paying a test token, recorded from Foundry runs on 26 November 2026.</li>
+          <li>The signature figures are the gas used inside the verifier call alone, from <code>contracts/test/LmsVerifier.t.sol</code>.</li>
+          <li>The payment figures are whole transactions through a real EntryPoint, after refunds, paying a test token, recorded from Foundry runs on 26 November 2026. They come from <code>contracts/test-ffi/OwnerLaneLms.t.sol</code> and <code>contracts/test-ffi/LaneGas.t.sol</code>, which sign with real LMS keys and run under <code>FOUNDRY_PROFILE=ffi</code>.</li>
           <li>Cross-check on live Aevum, read-only: the costliest signature used 227,444 gas, which is 224,828 plus 2,600 to reach the contract and 16 for the probe. Aevum charges what Foundry measures.</li>
         </ul>
         <div class="code">
           <div class="code-head"><span class="code-label">Rerun from the repository root</span><button class="copy" type="button" hidden><span class="copy-text">Copy</span><span class="visually-hidden"> the gas commands</span></button></div>
           <pre tabindex="0" aria-label="Gas commands"><code>(cd contracts &amp;&amp; forge test --mt test_verifyGasStaysWithinTheSpikeABudget -vv)
+(cd contracts &amp;&amp; FOUNDRY_PROFILE=ffi forge test --mt test_ownerUserOpGas -vv)
+(cd contracts &amp;&amp; FOUNDRY_PROFILE=ffi forge test --mt test_laneUserOpGas -vv)
 bash scripts/aevum-verify-gas.sh</code></pre>
         </div>
       </section>

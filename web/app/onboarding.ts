@@ -1,7 +1,7 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash } from 'viem'
 import { api, ApiError, confirm, loadConfig, type Config } from './demo-api.ts'
-import { reasonText } from './activity.ts'
+import { outcomeLabel, reasonText } from './activity.ts'
 import { explorer } from './network.ts'
 import { Waiter } from './waiting.ts'
 
@@ -223,6 +223,7 @@ export class Onboarding {
     show('try-mcp', Boolean(this.#secretChoice))
     show('try-allowance', Boolean(this.#choice && !this.#allowance))
     show('try-trip', this.#ready && this.#allowance && Boolean(this.#choice?.hosted))
+    show('try-freeze-hint', this.#ready && this.#finished)
     for (const id of ['try-sponsor', 'try-hosted', 'try-own', 'try-run']) el<HTMLButtonElement>(id).disabled = this.#working
     el<HTMLButtonElement>('start-over').disabled = this.#working
     el<HTMLButtonElement>('account-load').disabled = this.#working
@@ -412,7 +413,7 @@ export class Onboarding {
     const item = node('li')
     item.id = `trip-${step}`
     const head = node('div', '', 'trip-head')
-    const badge = node('span', result.outcome, 'pill')
+    const badge = node('span', outcomeLabel(result.outcome), 'pill')
     badge.dataset.state = result.outcome
     head.append(node('h4', { basic: 'Basic report', stranger: 'Unfamiliar shop', full: 'Full report' }[step]), badge)
     item.append(head)

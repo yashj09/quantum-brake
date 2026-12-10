@@ -1,8 +1,10 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Public Aevum tUSD8 contract address in the deployment record and the merchant guide's live 402 quote"
-condition = "AND"
-paths = ['''^deployments/44005\.json$''', '''^web/merchants/index\.html$''']
+# Singular [allowlist] on purpose: CI's gitleaks-action pins gitleaks 8.24.3,
+# which ignores the [[allowlists]] table (added in 8.25), and condition = "AND"
+# on this table is not honoured by either version (a path would allow the whole
+# file). One anchored regex allows exactly this public token address and nothing else.
+[allowlist]
+description = "Public Aevum tUSD8 contract address (deployment record, merchant guide's live 402 quote)"
 regexes = ['''^0x456569838f1d43009A91ebA4263147Afd7233483$''']

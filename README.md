@@ -1,28 +1,35 @@
 # Quantum Brake
 
-**The approval layer for agent payments.** An AI agent pays approved shops within the limits you set. A larger payment waits for you to approve the exact recipient and amount in a phone-first app. QDay Aevum verifies the owner's Leighton–Micali Signature (LMS) on-chain for post-quantum approvals.
+**Spending limits your AI can't break.** Small payments go through on their own; anything bigger waits for your tap. QDay Aevum verifies the owner's Leighton–Micali Signature (LMS) on-chain for post-quantum approvals.
 
-[Aevum Builder Challenge #1](https://dorahacks.io/hackathon/qday/detail) · Open Innovation · [Live site](https://quantum-brake.vercel.app/) · [Approval app](https://quantum-brake.vercel.app/app/) · [Repository](https://github.com/yashj09/quantum-brake)
+[Aevum Builder Challenge #1](https://dorahacks.io/hackathon/qday/detail) · Open Innovation · [Live site](https://quantum-brake.vercel.app/) · [Approval app](https://quantum-brake.vercel.app/app/) · [Repository](https://github.com/yashj09/quantum-brake) · [On-chain proof](https://quantum-brake.vercel.app/proof/)
 
 Demo video: TODO-VIDEO-URL
 
-## Try it in 2 minutes
+## Try it in about 3 minutes (no wallet)
 
-When sponsorship is available, open the [approval app](https://quantum-brake.vercel.app/app/) in a fresh browser. The following path uses a scripted demo agent. A real agent uses the same account through MCP.
+Open [the site](https://quantum-brake.vercel.app/) in a fresh browser profile and select **Try it: approve a payment**. Each on-chain step takes 5–30 seconds; full live runs took 1.6 and 3.2 minutes. The following path uses a scripted demo agent. A real agent uses the same account through MCP.
 
-1. In **Try it**, create a vault key with a password. Optionally enable passkey unlock. Select **Create my account** for a funded test account.
-2. Choose **Demo agent (hosted)**. Keep the suggested caps and select **Set allowance with vault key**.
-3. Select **Run a shopping trip**. The basic report is **Paid**. The unfamiliar shop is **Blocked** on-chain and receives no tokens. The full report is **Queued**.
-4. Open the pending card. Check the recipient and amount and select **Approve with vault key**. The app delivers the full report after settlement. **Activity** shows the outcome and transaction links.
+1. **Create your vault key**: choose a password of at least 12 characters and select **Create vault key**. Then, under **Open a funded test account**, select **Create my account** (0.06 tUSD8 and gas from the demo sponsor). Passkey unlock is optional: **Key settings → Set up a passkey → Turn on passkey**, after which the lock screen offers **Use Face ID / fingerprint**.
+2. **Set your agent's limits**: choose **Demo agent (hosted)**. Keep the suggested caps and select **Set allowance with vault key**.
+3. **Send it shopping**: select **Run a shopping trip**. The basic report is **Paid**. The unfamiliar shop is **Blocked** on-chain and receives no tokens. The full report is **Held for you**.
+4. **Approve the held payment**: it waits at the top of the page under **Needs your approval**. Check the recipient and amount and select **Approve with vault key**. The app delivers the full report after settlement. **Activity** shows the outcome and transaction links.
 5. Select **Freeze now** to suspend agent payments. The vault can stay locked.
 
-Under the default onboarding settings, the basic report costs 0.01 tUSD8, the full report costs 0.05 tUSD8, and the per-payment cap is 0.02 tUSD8. Those values come from the [demo tiers](web/server/demo.ts) and [app defaults](web/app/index.html). Use the [recorded account](https://quantum-brake.vercel.app/app/?account=0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f) and [testnet proof](#testnet-proof) for a read-only walkthrough. The [local fork](web/README.md#local-fork-rehearsal) exercises the full path.
+Under the default onboarding settings, the basic report costs 0.01 tUSD8, the full report costs 0.05 tUSD8, and the per-payment cap is 0.02 tUSD8. Those values come from the [demo tiers](web/server/demo.ts) and [app defaults](web/app/index.html). Use the [finished demo](https://quantum-brake.vercel.app/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&demo=1) and [testnet proof](#testnet-proof) for a read-only walkthrough. The [local fork](web/README.md#local-fork-rehearsal) exercises the full path.
 
-Screens from the browser rehearsal on a local Aevum fork.
+Guides: [For agents](https://quantum-brake.vercel.app/agents/) · [For shops](https://quantum-brake.vercel.app/merchants/) · [On-chain proof](https://quantum-brake.vercel.app/proof/).
 
-<img src="docs/media/onboarding-trip.png" alt="Shopping trip showing Paid, Blocked and Queued" width="250">
-<img src="docs/media/phone-approval.png" alt="Phone approval card showing the payee and amount" width="250">
-<img src="docs/media/phone-activity.png" alt="Phone activity feed with on-chain payment outcomes" width="250">
+Screens from the app (browser rehearsal against a copy of Aevum); the receipts below are live.
+
+<img src="docs/media/step-trip-phone.jpg" alt="Setup step 4, Send it shopping, with the account funded and the allowance confirmed" width="200">
+<img src="docs/media/approval-hero-phone.jpg" alt="The held 0.05 tUSD8 payment to the demo report shop, with Approve with vault key and Decline" width="200">
+<img src="docs/media/activity-pills-phone.jpg" alt="The activity feed with Paid, Blocked and Held for you outcomes, each with a transaction link" width="200">
+<img src="docs/media/frozen-phone.jpg" alt="The frozen status bar with its end date above the approved payment" width="200">
+
+<img src="docs/media/landing-hero-paid-phone.jpg" alt="Landing receipt: 0.01 tUSD8 paid inside the 0.02 limit" width="200">
+<img src="docs/media/landing-hero-blocked-phone.jpg" alt="Landing receipt: 0.01 tUSD8 to an unknown address, blocked" width="200">
+<img src="docs/media/landing-hero-held-phone.jpg" alt="Landing receipt: 0.05 tUSD8 over the 0.02 limit, held for you" width="200">
 
 ## Use it from your own agent
 
@@ -99,6 +106,7 @@ Use the merchant's stored order terms and an Aevum RPC client. The verifier requ
 | EntryPoint v0.7 | [`0x0000000071727De22E5E9d8BAf0edAc6f37da032`](https://explorer-test.qday.info/address/0x0000000071727De22E5E9d8BAf0edAc6f37da032) |
 | tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
 | Recorded demo account | [`0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f`](https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f) |
+| Finished demo account | [`0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087`](https://explorer-test.qday.info/address/0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087) |
 
 The [purchase record](deployments/purchase-44005.json) and [Spike B runbook](docs/runbook.md#live-spike-b-result) record submission through QDay's bundler. Each transaction below returned a successful receipt from Aevum. The purchase amounts come from the account's event logs. This recorded run used the reference merchant's regular tiers at 0.05 and 0.50 tUSD8.
 
@@ -110,9 +118,23 @@ The [purchase record](deployments/purchase-44005.json) and [Spike B runbook](doc
 | Approved | [LMS owner approval settled the queued full report](https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8) |
 | Spike B | [LMS owner approval set the allowance](https://explorer-test.qday.info/tx/0x0aa6d5f63faab78625e090fca31cca23de866a23b8626daab62c276aec26afce) |
 
+### Newest live run (Dec 10, 20:53:34–20:54:55 UTC, 81 s on-chain, QDay bundler, onboarding defaults)
+
+Account [`0x0F2CE61A4d7f518B6D84026A25401b5A544Ac22C`](https://explorer-test.qday.info/address/0x0F2CE61A4d7f518B6D84026A25401b5A544Ac22C), run through the approval app with the default 0.02 tUSD8 per-payment cap and 0.20 tUSD8 daily cap. Each transaction returned a successful receipt from Aevum.
+
+| Outcome | On-chain evidence |
+|---|---|
+| Created | [Account created by the factory](https://explorer-test.qday.info/tx/0xac4a64edabba2bf73d5d145db3a1fbc2fbe8789683914881478ae90e7b6e4bae) |
+| Allowance 0.02 / 0.20 | [LMS owner approval set the caps and the shop](https://explorer-test.qday.info/tx/0x9548b6822d2dce663aa43dd18b208efbe7554262f9313508e77bca6934e6085a) |
+| Paid 0.01 | [Basic report settled within the cap](https://explorer-test.qday.info/tx/0x678e8a15a01a9fcb0aea2e3bfc0cb6b7ffd4625029eaed82d8f5735146027c39) |
+| Blocked | [0.01 tUSD8 to an unapproved recipient, no tUSD8 transfer](https://explorer-test.qday.info/tx/0x788ad18f073613f387dd426e7c14ae834a432bf6bca6356ec93269cf182f90da) |
+| Queued 0.05 | [Full report over the per-payment cap, pending owner approval](https://explorer-test.qday.info/tx/0x3d660c849645a4fa289cab77253476021c27e7fb56756eb66ef0c480486de33b) |
+| Approved (LMS) | [LMS owner approval settled the queued full report](https://explorer-test.qday.info/tx/0x32e8fc10cbd5cf1cc60e455e0fc4ccf5d030fab56cc269f8facfef41089b6939) |
+| Guardian freeze | [Guardian key froze agent payments](https://explorer-test.qday.info/tx/0xed33f3859be5fc1ff70214a01ae34ef71eef317c4430336dac0a9ae443e689f3) |
+
 ### Verified source
 
-QDay's Blockscout explorer lists Solidity compiler versions as of December 2026. The explorer reports verified source for [LmsVerifier](https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract), [BrakeAccountFactory](https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract), and the [BrakeAccount demo instance](https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract).
+QDay's Blockscout explorer lists Solidity compiler versions as of December 2026. The explorer reports verified source (a partial match, because the build omits CBOR metadata; see the bytecode check) for [LmsVerifier](https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract), [BrakeAccountFactory](https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract), and the [BrakeAccount demo instance](https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract).
 
 From the repository root, use the Foundry settings in `contracts/foundry.toml`. Pass the encoded constructor arguments for the BrakeAccount instance because the factory assembled them in the instance's CREATE2 initcode.
 
@@ -188,7 +210,7 @@ ERC-1271 is closed by construction. `isValidSignature` accepts only an unexpired
 |---|---|---|---|---|---|---|---|
 | Generic agent-allowance vault | Delegated signer | Policy-specific | Admin sets and revokes policy | Implementation-specific | Implementation-specific | Policy-specific | Implementation-specific |
 | Hashgate | Agent Winternitz one-time keys | 64 one-time keys per session, per its public write-up | Owner uses a separate 32-key pool, per its public write-up | Winternitz one-time signatures (WOTS) | About 200,000 per WOTS verification, per its public write-up | Policy rejects out-of-bounds payments | Browser demo for session grants and revocation |
-| qID Agent Limits | Delegated ECDSA signer | No signature-imposed limit within the grant | Owner signs grants, revocations and withdrawals | ML-DSA-44 (FIPS 204) | 4.8M for verification with an expanded key in Foundry. 5.21M for grant activation on Aevum, per its public write-up. | Spend over the cap reverts | Dashboard for grant flow and signature checks |
+| qID Agent Limits | Delegated ECDSA signer | No signature-imposed limit within the grant | Owner signs grants, revocations and withdrawals | ML-DSA-44 and ML-DSA-65 verification in Solidity (FIPS 204) | 4.8M for verification with an expanded key in Foundry. 5.21M for grant activation on Aevum, per its public write-up. | Spend over the cap reverts; its paid API answers HTTP 402 and agent payments cost about 97k gas | Dashboard for grant flow and signature checks |
 | Quantum Brake | Agent ECDSA session key | No signature-imposed count limit. Caps, funding and expiry apply. | Owner signs allowance changes and individual approvals | ECDSA and LMS ([RFC 8554](https://www.rfc-editor.org/rfc/rfc8554), [NIST SP 800-208](https://csrc.nist.gov/pubs/sp/800/208/final)) | 166,694 median LMS execution gas across 40 fixtures | Eligible payments queue | Phone review, password or passkey unlock, approve or decline |
 
 Hashgate protects both signers with post-quantum signatures and sponsors gas through a paymaster. qID checks ML-DSA at activation, then reuses the grant for ordinary payments. Its ML-DSA-44 implementation uses the same signature family as ML-DSA-65, [QDay's planned native scheme](https://wiki.qday.info/Knowledge/technical/developer-guide/precompiled-contracts/). [Hashgate write-up](https://github.com/vibhanshu-s/hashgate) · [qID write-up](https://github.com/MendeMatthias/qid-aevum-agent-limits#deployments-aevum-testnet-chain-44005)
@@ -238,7 +260,7 @@ See [gas measurements](docs/gas.md) for the test commands, calldata costs and th
 | Shanghai-level opcode support | Aevum rejects `TSTORE` and `MCOPY`. The [CI opcode gate](scripts/check-shanghai.sh) checks compiled constructor and runtime code. |
 | RPC log range | `eth_getLogs` rejects requests spanning more than 1,000 blocks. The app pages older history through Blockscout. |
 | Bundler fee | The SDK applies a 1 gwei minimum tip. The bundler's recommendation varies. The Aevum base fee was 7 wei in the December 10 read-only check. See [fee feedback](FEEDBACK.md#3-rpc-gas-price-and-bundler-tip). |
-| Source verification | All three live contracts have verified source on Blockscout and a reproducible bytecode check above. |
+| Source verification | All three have partially verified source on Blockscout (no CBOR metadata) and a reproducible bytecode check above. |
 | Token contract signatures | tUSD8 checks ERC-1271 by static call. The account answers from owner hash approvals in storage. |
 | Full contract per account | The [reference account creation receipt](https://explorer-test.qday.info/tx/0x5c9999deac222c2d2a62f4edc5a6bdf2b6daec0ca96d405b0a8fcff1ef5ceede) used 2,800,578 gas. |
 | Account scope | One session key per account and one payment token, tUSD8. |
@@ -317,9 +339,11 @@ Use [`.env.example`](.env.example), the [web setup guide](web/README.md) and the
 | [docs](docs) | Decisions, gas measurements, runbook and submission material |
 | [FEEDBACK.md](FEEDBACK.md) | Aevum developer feedback |
 
+Tests: 157 Foundry test functions and 8 invariants in [contracts/test](contracts/test), plus 6 LMS end-to-end and gas tests in [contracts/test-ffi](contracts/test-ffi) (`FOUNDRY_PROFILE=ffi`).
+
 ## Shared/prior work
 
-The author built Qrypt, a personal wallet with post-quantum signing, at ETHGlobal Mumbai (November 6–7, 2026, as recorded in the project history). Quantum Brake uses a new LMS verifier for agent payment approvals on Aevum. It reuses no Qrypt code. The MIT control libraries live in this repository.
+The author built Qrypt, a personal wallet with post-quantum signing, at ETHGlobal Mumbai (November 6–7, 2026, as recorded in the project history). Quantum Brake uses a new LMS verifier for agent payment approvals on Aevum. It reuses no Qrypt code. The MIT control libraries live in this repository. The author's earlier Mandate project (September 2026; agent spending caps with a hardware co-sign and an MCP server, on Base Sepolia) explored the same idea; Quantum Brake shares no code with it.
 
 ## AI usage
 

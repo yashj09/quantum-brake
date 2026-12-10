@@ -14,13 +14,13 @@
 | Time | Shot | What to show or say |
 |---|---|---|
 | 0:00–0:15 | Problem | “An agent should be able to buy a report within a budget. A note on a web page should not be able to choose where the money goes.” Show the agent, merchant and owner. |
-| 0:15–0:45 | Paid | Type Prompt 1 in Claude. Show its MCP call, the delivered report and the Paid receipt. |
+| 0:15–0:45 | Paid | Type Prompt 1 in Claude. Show its MCP call, the delivered report and the Paid receipt. If no MCP agent is available, choose **Demo agent (hosted)** and label it on screen as a scripted demo agent; do not show Claude. |
 | 0:45–1:10 | Blocked | Show the staged poisoned page excerpt. Type Prompt 2 to simulate an agent following it on the test account. Show `NotAllowlisted` and the mined Blocked receipt. The unfamiliar shop receives no tUSD8. |
 | 1:10–1:30 | Queued | Type Prompt 3. Show the approval link and the recipient and amount on the phone. |
-| 1:30–2:00 | Approved and delivered | Unlock with Face ID where supported. Tap **Approve with vault key**. Show the owner approval receipt and type Prompt 4 to fetch the full report. |
-| 2:00–2:15 | Freeze | Lock the vault. Tap **Freeze now**. Show the Frozen state and the guardian transaction. |
+| 1:30–2:00 | Approved and delivered | On the lock screen select **Use Face ID / fingerprint** (set up earlier in **Key settings → Set up a passkey**), or enter the password. Tap **Approve with vault key**. Show the owner approval receipt and type Prompt 4 to fetch the full report. |
+| 2:00–2:15 | Freeze | Open **Key settings → Lock vault**. Tap **Freeze now**. Show the Frozen state and the guardian transaction. |
 | 2:15–2:40 | Design trade-off | “The agent key has no signature count limit. Caps and expiry still apply. The owner uses standardized LMS.” Show 166,694 median Foundry verifier gas across 40 fixture signatures. Hashgate protects both signers with one-time keys. qID uses ML-DSA to authorize a grant once. The benchmarks measure different operations. |
-| 2:40–3:00 | Limits and links | “Only the owner approvals use LMS. The session key can still burn gas. The browser vault is a prototype for stateful signing.” Show the approval app, repository and testnet proof links. |
+| 2:40–3:00 | Limits and links | “Only the owner approvals use LMS. The session key can still burn gas. The browser vault is a prototype for stateful signing.” Show the approval app and repository links, then open https://quantum-brake.vercel.app/proof/ for the testnet proof. |
 
 ### Prompt 1
 

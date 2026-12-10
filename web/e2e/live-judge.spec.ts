@@ -83,7 +83,7 @@ test('judge path on the live site', async ({ browser }) => {
     return link(page.locator('#trip-stranger a'))
   })
   await step('trip: queued', async () => {
-    await expect(page.locator('#trip-full')).toContainText('Queued', timeout)
+    await expect(page.locator('#trip-full .pill')).toHaveText('Held for you', timeout)
     return link(page.locator('#trip-full a'))
   })
   await step('passkey unlock', async () => {

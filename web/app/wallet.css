@@ -101,7 +101,7 @@ input[readonly] { background: var(--color-paper-2); }
   background: var(--color-label) var(--grain); box-shadow: var(--shadow-card);
 }
 .approved .stamp { position: absolute; top: var(--space-md); right: var(--space-md); }
-.approved > p:first-of-type { padding-right: 9rem; }
+.approved > p:first-of-type { padding-right: var(--space-4xl); }
 .stamp-land { animation: stamp-land var(--dur-long) var(--ease-out) both; }
 @keyframes stamp-land {
   from { opacity: 0; transform: scale(1.5) rotate(-9deg); }
@@ -212,7 +212,8 @@ progress { width: 100%; height: 8px; accent-color: var(--color-accent); }
   border: 1.5px solid var(--color-grey); color: var(--color-grey); font: 500 var(--text-xs)/1 var(--font-outlier);
 }
 .pill[data-state="Paid"], .pill[data-state="Approved"], .pill[data-state="Active"] { border-color: var(--color-accent-deep); background: var(--color-accent-deep); color: var(--color-accent-ink); }
-.pill[data-state="Queued"] { border-style: dashed; border-color: var(--color-accent-deep); color: var(--color-accent-deep); }
+.pill[data-state="Blocked"] { border: 4px double var(--color-danger); color: var(--color-danger); }
+.pill[data-state="Queued"] { border-style: dashed; border-color: var(--color-warn); color: var(--color-warn); }
 .pill[data-state="Frozen"] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
 
 /* Balance and limits */
@@ -240,7 +241,7 @@ meter::-webkit-meter-optimum-value { border-radius: var(--radius-pill); backgrou
 .entry-head strong { font: 500 var(--text-lg)/1.2 var(--font-outlier); font-variant-numeric: tabular-nums; }
 .entry-reason { color: var(--color-ink-2); font-size: var(--text-sm); }
 .timeline { display: grid; gap: var(--space-2xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
-.timeline li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
+.timeline li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
 .timeline .pill { justify-self: start; }
 .timeline time { color: var(--color-muted); font-family: var(--font-outlier); font-size: var(--text-xs); }
 .timeline .text-link { min-height: var(--control-s); }
