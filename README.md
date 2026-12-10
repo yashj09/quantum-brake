@@ -4,7 +4,7 @@
 
 [Live site](https://quantum-brake.vercel.app/) · [Try it](https://quantum-brake.vercel.app/app/) · [Finished demo](https://quantum-brake.vercel.app/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&demo=1) · [On-chain proof](https://quantum-brake.vercel.app/proof/) · Open Innovation, [Aevum Builder Challenge #1](https://dorahacks.io/hackathon/qday/detail)
 
-Demo video: TODO-VIDEO-URL
+Demo video: [Youtube Demo](https://youtu.be/4K1C58uKc-I)
 
 <img src="docs/media/readme-landing.jpg" alt="Landing page with a paid 0.01 tUSD8 receipt" width="720">
 
