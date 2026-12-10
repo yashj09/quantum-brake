@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Give your AI agent a spending allowance. Quantum Brake enforces payment limits and verifies owner approvals on QDay Aevum.">
+  <meta name="description" content="Let your AI agent pay within limits. Approve larger payments with a post-quantum key verified on QDay Aevum.">
   <meta name="theme-color" content="#f1f5fa">
-  <title>Quantum Brake — An allowance for your AI agent</title>
+  <title>Quantum Brake | The approval layer for agent payments</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,14 +20,14 @@
       <img src="/favicon.svg" alt="" width="36" height="36">
       <span>Quantum Brake</span>
     </a>
-    <nav aria-label="Main"><a href="#proof">On-chain proof</a><a href="/app/">Open wallet</a></nav>
+    <nav aria-label="Main"><a href="#proof">On-chain proof</a><a href="/app/">Approval app</a></nav>
   </header>
   <main id="main">
     <section class="hero frame" aria-labelledby="headline">
       <div class="hero-copy">
-        <h1 id="headline">Give your AI agent a spending allowance.</h1>
-        <p>Pip pays the shops you approve, within the limits you set. Bigger payments wait for your approval.</p>
-        <a class="button" href="#receipt-preview" data-demo-link>Try the demo</a>
+        <h1 id="headline">The approval layer for agent payments.</h1>
+        <p>Your agent pays approved shops within the limits you set. Approve larger payments with a post-quantum key verified on QDay Aevum.</p>
+        <a class="button" href="#receipt-preview" data-demo-link>Preview outcomes</a>
       </div>
       <div class="preview" id="receipt-preview" tabindex="-1" aria-label="Interactive payment preview">
         <div class="preview-header">
@@ -60,20 +60,20 @@
       </div>
     </section>
     <section class="controls frame" aria-labelledby="controls-title">
-      <h2 id="controls-title">What you control</h2>
+      <h2 id="controls-title">Agent, merchant, owner</h2>
       <dl>
-        <div><dt>Where Pip spends</dt><dd>You pick the shops. If Pip tries to pay a different address, the wallet blocks it.</dd></div>
-        <div><dt>How much Pip spends</dt><dd>Set a limit for each payment and for the day. A payment over either limit waits for you.</dd></div>
-        <div><dt>Who can approve</dt><dd>Your vault key approves the exact shop and amount. Aevum verifies the post-quantum owner signature on-chain.</dd></div>
+        <div><dt>Agent</dt><dd>Connect Claude to pay, buy reports and read receipts. <a href="https://github.com/yashj09/quantum-brake/tree/main/packages/brake-mcp#readme">Connect through MCP</a>.</dd></div>
+        <div><dt>Merchant</dt><dd>Quote a price over HTTP 402 and verify settlement before delivery. <a href="https://github.com/yashj09/quantum-brake#accept-payments-as-a-merchant">Integrate payments</a>.</dd></div>
+        <div><dt>Owner</dt><dd>Review activity, approve or decline with your vault key, and freeze spending from your phone. <a href="/app/#try-intro">Open Try it</a>.</dd></div>
       </dl>
     </section>
     <section class="proof frame" id="proof" aria-labelledby="proof-title">
       <div class="proof-content">
         <div>
           <h2 id="proof-title">Built on QDay Aevum.</h2>
-          <p>The QDay bundler included our LMS-signed allowance setup on Aevum testnet. Open the receipt to verify the transaction.</p>
+          <p>Follow a paid report, a blocked attempt, a queued payment and its owner approval on Aevum testnet. <a href="https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8">Open the approval receipt</a>.</p>
         </div>
-        <a class="button button-outline" href="https://explorer-test.qday.info/tx/0x0aa6d5f63faab78625e090fca31cca23de866a23b8626daab62c276aec26afce">View Aevum receipt</a>
+        <a class="button button-outline" href="https://github.com/yashj09/quantum-brake#testnet-proof">View purchase receipts</a>
       </div>
     </section>
   </main>

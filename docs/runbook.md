@@ -8,7 +8,7 @@ How to deploy to Aevum and run Spike B: one owner-lane UserOp, signed with an LM
 pnpm rehearse:spike-b
 ```
 
-The script starts `anvil --fork-url https://rpc-test.qday.info`, so the fork has the real EntryPoint, tUSD8 and deterministic deployer. It signs every transaction with anvil's default dev keys and sends nothing to Aevum. It then does these steps:
+The script starts `anvil --fork-url https://rpc-test.qday.info`, so the fork has the real EntryPoint, tUSD8 and deterministic deployer. If Anvil returns `Excess blob gas not set`, use the [Shanghai workaround](#anvil-shanghai-workaround). It signs every transaction with anvil's default dev keys and sends nothing to Aevum. It then does these steps:
 
 1. Runs `contracts/script/Deploy.s.sol` and writes `deployments/fork/44005.json`, which git ignores.
 2. Creates a `BrakeAccount` through the factory for the public LMS test key in `packages/lms/scripts/test-key.ts`, with a guardian that may freeze for at most 7 days, and deposits 0.005 tQDAY for it in the EntryPoint.
@@ -18,6 +18,24 @@ The script starts `anvil --fork-url https://rpc-test.qday.info`, so the fork has
 6. Prints the owner UserOp hash, transaction hashes and gas measurements.
 
 Every check prints a line that starts with `ok`. The script exits with an error at the first check that fails.
+
+### Anvil Shanghai workaround
+
+Anvil 1.8.7 defaults to the latest hard fork. On the Aevum fork, the default failed on a read with `Excess blob gas not set`. This temporary wrapper selects Shanghai for the child process.
+
+```sh
+(
+  export QB_REAL_ANVIL="$(command -v anvil)"
+  qb_anvil_dir=$(mktemp -d)
+  trap 'rm -f "$qb_anvil_dir/anvil"; rmdir "$qb_anvil_dir"' EXIT
+  cat > "$qb_anvil_dir/anvil" <<'SH'
+#!/bin/sh
+exec "$QB_REAL_ANVIL" --hardfork shanghai "$@"
+SH
+  chmod +x "$qb_anvil_dir/anvil"
+  PATH="$qb_anvil_dir:$PATH" pnpm rehearse:spike-b
+)
+```
 
 ## Set up the deployer key
 
