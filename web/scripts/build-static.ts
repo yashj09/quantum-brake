@@ -8,7 +8,8 @@ const output = new URL('dist/', web)
 const shell = ['app/index.html', 'app/wallet.css', 'app/manifest.webmanifest', 'app/icon-192.png', 'app/icon-512.png']
 await rm(output, { recursive: true, force: true })
 await mkdir(new URL('app/', output), { recursive: true })
-await Promise.all([...shell, 'favicon.svg', 'index.html', 'receipt.js', 'styles.css'].map((name) =>
+await mkdir(new URL('media/', output), { recursive: true })
+await Promise.all([...shell, 'favicon.svg', 'index.html', 'receipt.js', 'styles.css', 'media/approval.webp', 'media/activity.webp'].map((name) =>
   cp(new URL(name, web), new URL(name, output)),
 ))
 await build({

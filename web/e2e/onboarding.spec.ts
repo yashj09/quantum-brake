@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { aevum, AEVUM_TUSD8, brakeAccountAbi } from '@quantum-brake/brake-sdk'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createPublicClient, erc20Abi, formatEther, http, type Address, type Hash } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { entryPoint07Abi, entryPoint07Address } from 'viem/account-abstraction'
@@ -10,6 +10,11 @@ import { withFork } from './fork.ts'
 
 const timeout = { timeout: 75_000 }
 const password = 'browser onboarding rehearsal'
+// Backup, passkey, lock and start over live under the collapsed Key settings disclosure.
+const openKeySettings = async (page: Page) => {
+  const settings = page.locator('#key-settings')
+  if (!await settings.evaluate((details) => (details as HTMLDetailsElement).open)) await settings.locator('summary').first().click()
+}
 
 test('phone onboarding sponsors, shops, delivers both reports and freezes on an Aevum fork', async ({ browser }, info) => {
   test.setTimeout(300_000)
@@ -44,7 +49,7 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       }
 
       await page.goto(`${origin.replace('127.0.0.1', 'localhost')}/app/`)
-      await expect(page.getByRole('heading', { name: 'Try it' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'What you’ll do' })).toBeVisible()
       const width = await page.evaluate(() => document.documentElement.scrollWidth)
       assert.equal(width, 390)
       await screenshot('.vault-panel', 'vault')
@@ -104,14 +109,15 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       await screenshot('#try-trip', 'trip')
       const focused = page.locator('#focused-payment')
       await expect(focused).toContainText('over your per-payment limit', timeout)
-      await page.getByText('Set up passkey unlock').click()
+      await openKeySettings(page)
+      await page.getByText('Set up a passkey').click()
       await page.getByLabel('Confirm your vault password').fill(password)
-      await page.getByRole('button', { name: 'Enable passkey unlock' }).click()
+      await page.getByRole('button', { name: 'Turn on passkey' }).click()
       await expect(page.locator('#vault-message')).toContainText('Passkey unlock enabled', timeout)
       await page.getByRole('button', { name: 'Lock vault' }).click()
       await expect(focused.getByRole('button', { name: 'Approve with vault key' })).toBeDisabled()
       await screenshot('.vault-panel', 'passkey')
-      await page.getByRole('button', { name: 'Unlock with Face ID / fingerprint' }).click()
+      await page.getByRole('button', { name: 'Use Face ID / fingerprint' }).click()
       await expect(page.locator('#vault-message')).toHaveText('Vault unlocked with passkey.', timeout)
       await screenshot('#approvals-panel', 'approval')
       await focused.getByRole('button', { name: 'Approve with vault key' }).click()
@@ -150,7 +156,7 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       assert.equal(await tokenBalance(merchant), 1_000_000n)
       await page.reload()
       await expect(page.locator('#agent-status')).toHaveText('Frozen', timeout)
-      await expect(page.getByRole('heading', { name: 'Try it' })).toBeHidden()
+      await expect(page.getByRole('heading', { name: 'What you’ll do' })).toBeHidden()
       await page.getByLabel('Vault password', { exact: true }).fill(password)
       await page.getByRole('button', { name: 'Unlock vault' }).click()
       await expect(page.locator('#vault-message')).toHaveText('Vault unlocked.')
@@ -159,8 +165,9 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
         assert.match(dialog.message(), /lose the vault key unless you have an encrypted backup/)
         await dialog.accept()
       })
+      await openKeySettings(page)
       await page.getByRole('button', { name: 'Start over' }).click()
-      await expect(page.getByRole('heading', { name: 'Try it' })).toBeVisible(timeout)
+      await expect(page.getByRole('heading', { name: 'What you’ll do' })).toBeVisible(timeout)
       await expect(page.getByRole('button', { name: 'Create vault key' })).toBeVisible()
       assert.equal(await page.evaluate(() => localStorage.getItem('qb-account')), null)
 
@@ -169,12 +176,13 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       await page.getByLabel('Vault password', { exact: true }).fill(password)
       await page.getByLabel('Confirm password', { exact: true }).fill(password)
       await page.getByRole('button', { name: 'Create vault key' }).click()
-      await page.getByText('Set up passkey unlock').click()
+      await openKeySettings(page)
+      await page.getByText('Set up a passkey').click()
       await page.getByLabel('Confirm your vault password').fill(password)
-      await page.getByRole('button', { name: 'Enable passkey unlock' }).click()
+      await page.getByRole('button', { name: 'Turn on passkey' }).click()
       await expect(page.locator('#vault-message')).toContainText('does not support passkey unlock', timeout)
       await page.getByRole('button', { name: 'Lock vault' }).click()
-      await expect(page.getByRole('button', { name: 'Unlock with Face ID / fingerprint' })).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Use Face ID / fingerprint' })).toBeHidden()
       await page.getByLabel('Vault password', { exact: true }).fill(password)
       await page.getByRole('button', { name: 'Unlock vault' }).click()
       await expect(page.locator('#vault-message')).toHaveText('Vault unlocked.')

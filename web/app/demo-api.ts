@@ -78,3 +78,8 @@ export async function confirm<T, P extends { retryAfterMs: number }>(
   }
   throw waiting()
 }
+
+export type Config = { merchant: `0x${string}` | null; sponsorConfigured: boolean; agentConfigured: boolean }
+let configuration: Promise<Config> | undefined
+// The app names the demo shop in the feed and onboarding reads the same response.
+export const loadConfig = () => configuration ??= api<Config>('config/')

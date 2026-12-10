@@ -1,8 +1,9 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash } from 'viem'
-import { api, ApiError, confirm } from './demo-api.ts'
+import { api, ApiError, confirm, loadConfig, type Config } from './demo-api.ts'
 import { reasonText } from './activity.ts'
 import { explorer } from './network.ts'
+import { Waiter } from './waiting.ts'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const show = (id: string, visible: boolean) => { el(id).hidden = !visible }
@@ -11,7 +12,6 @@ const input = (id: string) => el<HTMLInputElement>(id)
 const resumeKey = 'qb-onboarding-account'
 const steps = ['basic', 'stranger', 'full'] as const
 type Step = typeof steps[number]
-type Config = { merchant: Address | null; sponsorConfigured: boolean; agentConfigured: boolean }
 type SetupKey = { ownerKeyHash: Hash; guardian: Address }
 type Choice = { sessionKey: Address; hosted: boolean }
 type Sponsorship = {
@@ -31,7 +31,10 @@ type App = {
   open: (account: Address) => void
   focus: (account: Address, id: bigint) => void
   allowance: (account: Address, limits: Limits) => Promise<Hash | undefined>
+  layout: () => void
 }
+const stepIds = ['step-key', 'step-account', 'step-limits', 'step-trip', 'step-approve'] as const
+const stepState = { complete: 'Completed', current: 'Current step', upcoming: 'Not started' } as const
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, value = '', className?: string) {
   const element = document.createElement(tag)
@@ -41,7 +44,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, value = '', classNa
 }
 
 function proof(tx: Hash, label: string) {
-  const link = node('a', `${label} ↗`, 'text-link')
+  const link = node('a', label, 'text-link')
   link.href = `${explorer}/tx/${tx}`
   link.title = tx
   return link
@@ -62,21 +65,24 @@ function reason(result: Result) {
 
 function reportContents(title: string, report: Report['report']) {
   const content = node('div', '', 'trip-report')
-  content.append(node('h3', `${title} delivered`))
+  content.append(node('h5', `${title} delivered`))
+  const disclosure = node('details', '', 'disclosure')
+  disclosure.append(node('summary', 'View report'))
+  content.append(disclosure)
   const facts = node('dl')
   for (const [label, value] of [
     ['Settlement block', report.settlementBlock],
     ['Block time', new Date(report.blockTime).toLocaleString()],
     ['Transactions in block', String(report.transactionsInBlock)],
   ]) facts.append(node('dt', label), node('dd', value))
-  content.append(facts)
+  disclosure.append(facts)
   if (report.blocks) {
     const samples = node('ul')
     for (const block of report.blocks) {
       const count = `${block.transactions} ${block.transactions === 1 ? 'transaction' : 'transactions'}`
-      samples.append(node('li', `Block ${block.number} · ${count} · ${block.gasUsed} gas`))
+      samples.append(node('li', `Block ${block.number}: ${count}, ${block.gasUsed} gas`))
     }
-    content.append(samples)
+    disclosure.append(samples)
   }
   return content
 }
@@ -98,6 +104,9 @@ export class Onboarding {
   #delivered = new Set<Step>()
   #approvalTx?: Hash
   #proofs = new Set<Hash>()
+  #finished = false
+  #tryWait = new Waiter('try-wait')
+  #tripWait = new Waiter('trip-wait')
 
   constructor(app: App, fallback: Address) {
     this.#app = app
@@ -137,7 +146,7 @@ export class Onboarding {
     }
     el('try-allowance').onsubmit = (event) => {
       event.preventDefault()
-      void this.#run('try-message', () => this.#setAllowance())
+      void this.#run('try-message', () => this.#setAllowance(), false)
     }
     el('try-run').onclick = () => void this.#run('trip-message', () => this.#trip())
   }
@@ -148,7 +157,7 @@ export class Onboarding {
     this.#showAccount()
     this.#render()
     try {
-      this.#config = await api<Config>('config/')
+      this.#config = await loadConfig()
       if (account && this.#config.agentConfigured) {
         const agent = await api<{ sessionKey: Address }>(`agent/?account=${account}`)
         this.#agent = agent.sessionKey
@@ -168,6 +177,9 @@ export class Onboarding {
   }
 
   static reset() { localStorage.removeItem(resumeKey) }
+
+  // The vault card sits inside the first step until the key exists.
+  get keyStep() { return this.#ready && !this.#key }
 
   leave() {
     this.#ready = false
@@ -202,9 +214,8 @@ export class Onboarding {
 
   #render() {
     const { sponsorConfigured, agentConfigured } = this.#config ?? {}
-    show('try-intro', this.#ready && !this.#account)
+    show('try-intro', this.#ready)
     if (this.#config && !sponsorConfigured) text('try-availability', 'Funded demo accounts are unavailable right now.')
-    show('try-setup', this.#ready && Boolean(this.#account || this.#key && sponsorConfigured))
     show('try-create', this.#ready && !this.#account && Boolean(this.#key && sponsorConfigured))
     show('try-account', Boolean(this.#account))
     show('try-connect', Boolean(this.#account && this.#config?.merchant && !this.#allowance))
@@ -216,17 +227,43 @@ export class Onboarding {
     el<HTMLButtonElement>('start-over').disabled = this.#working
     el<HTMLButtonElement>('account-load').disabled = this.#working
     el<HTMLButtonElement>('try-set').disabled = this.#working || !this.#canSign
+    this.#renderSteps()
+    this.#app.layout()
   }
 
-  async #run(message: string, action: () => Promise<void>) {
+  #renderSteps() {
+    const done = [Boolean(this.#key), Boolean(this.#account), this.#allowance,
+      this.#finished || this.#results.size === steps.length, this.#finished]
+    const current = done.indexOf(false)
+    stepIds.forEach((id, index) => {
+      const status = done[index] ? 'complete' : index === current ? 'current' : 'upcoming'
+      const item = el(id)
+      item.dataset.status = status
+      if (status === 'current') item.setAttribute('aria-current', 'step')
+      else item.removeAttribute('aria-current')
+      item.querySelector('.step-state')!.textContent = stepState[status]
+    })
+    const intro = el('try-intro')
+    intro.dataset.agent = this.#choice && !this.#choice.hosted ? 'mcp' : 'demo'
+    intro.toggleAttribute('data-started', Boolean(this.#account))
+  }
+
+  async #run(message: string, action: () => Promise<void>, wait = true) {
     if (this.#working) return
     this.#working = true
+    const trip = message === 'trip-message'
+    const row = el(trip ? 'trip-working' : 'try-working')
+    const waiter = trip ? this.#tripWait : this.#tryWait
+    row.toggleAttribute('data-busy', true)
+    if (wait) waiter.start()
     this.#render()
     try { await action() } catch (error) {
       text(message, error instanceof Error ? error.message : 'Could not confirm. Try again.')
       if (!this.#account) show('try-fallback', true)
     } finally {
       this.#working = false
+      row.toggleAttribute('data-busy', false)
+      waiter.stop()
       this.#render()
     }
   }
@@ -236,8 +273,11 @@ export class Onboarding {
     const progress = { created: 'Creating your account…', deposited: 'Adding gas…', funded: 'Sending demo funds…' }
     text('try-message', progress.created)
     let result: Sponsorship
+    let shown: string = 'created'
     try {
       result = await confirm<Sponsorship, SetupPending>('sponsor/', this.#key, ({ step, transactions }) => {
+        if (step !== shown) this.#tryWait.start()
+        shown = step
         text('try-message', progress[step])
         this.#setupProofs(transactions)
       })
@@ -317,6 +357,7 @@ export class Onboarding {
     if (!this.#account) return
     for (const step of steps) {
       text('trip-message', { basic: 'Buying the basic report…', stranger: 'Trying an unfamiliar shop…', full: 'Requesting the full report…' }[step])
+      if (!this.#results.has(step)) this.#tripWait.start()
       const result = this.#results.get(step) ?? await this.#confirmStep(this.#account, step)
       this.#results.set(step, result)
       this.#renderResult(step, result)
@@ -361,17 +402,19 @@ export class Onboarding {
   #finishTrip() {
     text('trip-message', this.#delivered.has('full') ? 'Shopping trip complete.' : 'The shopping trip has ended. See the payment outcomes below.')
     show('try-run', false)
+    this.#finished = true
     Onboarding.reset()
+    this.#render()
   }
 
   #renderResult(step: Step, result: Result) {
     if (document.getElementById(`trip-${step}`)) return
-    const item = node('li', '', 'card')
+    const item = node('li')
     item.id = `trip-${step}`
-    const head = node('div', '', 'heading-row')
+    const head = node('div', '', 'trip-head')
     const badge = node('span', result.outcome, 'pill')
     badge.dataset.state = result.outcome
-    head.append(node('h3', { basic: 'Basic report', stranger: 'Unfamiliar shop', full: 'Full report' }[step]), badge)
+    head.append(node('h4', { basic: 'Basic report', stranger: 'Unfamiliar shop', full: 'Full report' }[step]), badge)
     item.append(head)
     const explanation = reason(result)
     if (explanation) item.append(node('p', explanation, 'muted trip-reason'))

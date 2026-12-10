@@ -3,152 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f1f5fa">
+  <meta name="theme-color" content="#f9f7ef">
   <meta name="description" content="Manage your agent's allowance with post-quantum approvals.">
-  <title>Approvals · Quantum Brake</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <title>Approvals | Quantum Brake</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/app/icon-192.png">
   <link rel="manifest" href="/app/manifest.webmanifest">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/app/wallet.css">
-  <script src="/app/wallet.js" type="module"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@700&family=Instrument+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="wallet.css">
+  <script src="wallet.js" type="module"></script>
 </head>
-<body>
-  <header class="site-header frame">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="36" height="36">Quantum Brake</a>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header app-frame">
+    <a class="brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="10.5" y="9" width="4" height="14" rx="1.5"/><rect x="17.5" y="9" width="4" height="14" rx="1.5"/></svg>
+      Quantum Brake
+    </a>
     <a class="header-link" href="/#proof">On-chain proof</a>
   </header>
-  <main class="wallet frame">
-    <header class="page-title">
-      <h1>Agent approvals</h1>
-      <p>Review spending and approve payments with your vault key.</p>
-    </header>
-    <section class="panel try-intro" id="try-intro" hidden aria-labelledby="try-title">
-      <h2 id="try-title">Try it</h2>
-      <p>Create a vault key below to try post-quantum approvals with a funded test account.</p>
-      <p id="try-availability" class="muted message" role="status"></p>
-      <a class="text-link" id="read-only-demo">Explore the read-only demo ↗</a>
-    </section>
-    <form id="account-form">
-      <label for="account">Account address</label>
-      <div class="account-controls">
-        <input id="account" name="account" required pattern="0[xX][0-9a-fA-F]{40}"
-          autocapitalize="off" autocomplete="off" spellcheck="false">
-        <button class="button" id="account-load" type="submit">Load account</button>
-      </div>
-    </form>
+  <main class="wallet app-frame" id="main" tabindex="-1">
+    <h1 class="visually-hidden">Agent approvals</h1>
+
+    <div id="status-bar" class="status-bar" hidden>
+      <p class="status-text"><strong id="agent-status"></strong> <span id="freeze-until"></span></p>
+      <button class="button button-small" id="unfreeze" type="button" hidden>Unfreeze</button>
+    </div>
     <p class="muted message" id="account-message" role="status">Reading QDay Aevum…</p>
-    <button class="secondary" id="start-over" type="button" hidden>Start over</button>
-    <noscript><p>Enable JavaScript to view account activity and approve payments.</p></noscript>
+    <noscript><p class="message">Enable JavaScript to view account activity and approve payments.</p></noscript>
 
-    <div class="wallet-grid">
-      <div class="overview">
-        <section class="panel balance-panel" id="account-panel" aria-label="Account details" hidden>
-          <div class="heading-row"><span>Available balance</span><span id="agent-status" class="pill"></span></div>
-          <div class="balance"><strong id="balance"></strong> tUSD8</div>
-          <p id="freeze-until" class="muted"></p>
-          <div class="meter-label"><label for="spent-meter">Spent today</label><strong id="spent"></strong></div>
-          <meter id="spent-meter" min="0" max="100" value="0"></meter>
-          <dl class="metrics">
-            <div><dt>Daily limit</dt><dd id="daily"></dd></div>
-            <div><dt>Per-payment limit</dt><dd id="per-payment"></dd></div>
-            <div><dt>Allowance expires</dt><dd id="expires"></dd></div>
-            <div><dt>Waiting for approval</dt><dd id="pending-count"></dd></div>
-          </dl>
-          <a id="account-proof" class="text-link">View account on Aevum ↗</a>
-        </section>
+    <section class="demo-banner" id="demo-banner" hidden aria-labelledby="demo-title">
+      <h2 id="demo-title"></h2>
+      <p id="demo-story"></p>
+      <p id="demo-note" class="muted"></p>
+    </section>
 
-        <section class="panel approvals-panel" id="approvals-panel" hidden aria-labelledby="approvals-title">
-          <h2 id="approvals-title">Waiting for approval</h2>
-          <p id="pending-message" class="muted message" role="status"></p>
-          <div id="pending-list" class="cards"></div>
-        </section>
+    <section class="approval-hero" id="approvals-panel" hidden aria-labelledby="approvals-title">
+      <h2 id="approvals-title">Needs your approval</h2>
+      <p id="pending-message" class="muted message" role="status"></p>
+      <div id="pending-list" class="pending-list"></div>
+      <div id="approved-stamp" class="approved" hidden></div>
+    </section>
+    <div id="vault-slot-approval"></div>
+
+    <section class="onboarding" id="try-intro" hidden aria-labelledby="try-title">
+      <div class="onboarding-head">
+        <h2 id="try-title">What you’ll do</h2>
+        <p>Try post-quantum approvals with a funded test account. Each on-chain step takes about half a minute.</p>
       </div>
-
-      <section class="panel vault-panel" aria-labelledby="vault-title">
-        <div class="heading-row"><h2 id="vault-title">Vault key</h2><span id="vault-state" class="pill" hidden></span></div>
-        <p id="vault-note" class="muted message"></p>
-        <p id="approval-count" class="approval-count" hidden></p>
-        <form id="vault-form" hidden>
-          <label for="password">Vault password</label>
-          <input id="password" type="password" required>
-          <label for="confirm-password" id="confirm-label" hidden>Confirm password
-            <input id="confirm-password" type="password" autocomplete="new-password">
-          </label>
-          <button id="vault-submit" class="button" type="submit"></button>
-        </form>
-        <button class="secondary" id="passkey-unlock" type="button" hidden>Unlock with Face ID / fingerprint</button>
-        <details id="passkey-setup" hidden>
-          <summary>Set up passkey unlock</summary>
-          <form id="passkey-form">
-            <p class="message">Use Face ID, a fingerprint, or your device’s screen lock. Your password still works.</p>
-            <label for="passkey-password">Confirm your vault password</label>
-            <input id="passkey-password" type="password" autocomplete="current-password" required>
-            <button class="button" id="passkey-enable" type="submit">Enable passkey unlock</button>
-          </form>
-        </details>
-        <progress id="key-progress" aria-label="Vault key generation" max="1024" value="0" hidden></progress>
-        <p id="vault-message" class="muted message" role="status"></p>
-        <div class="actions">
-          <button class="secondary" id="lock" type="button" hidden>Lock vault</button>
-          <button class="secondary" id="backup" type="button" hidden>Download encrypted backup</button>
-        </div>
-        <details id="restore">
-          <summary>Restore an encrypted backup</summary>
-          <form id="restore-form">
-            <label for="backup-file">Backup file</label>
-            <input id="backup-file" type="file" accept=".json,application/json">
-            <label for="backup-text">Or paste the encrypted backup</label>
-            <textarea id="backup-text" rows="3" maxlength="100000"></textarea>
-            <label for="backup-password">Backup password</label>
-            <input id="backup-password" type="password" autocomplete="current-password" required>
-            <button class="button" type="submit">Restore backup</button>
-          </form>
-        </details>
-        <details id="setup-values" hidden>
-          <summary>Account setup values</summary>
-          <dl class="setup-values">
-            <div><dt>Owner key hash</dt><dd><code id="owner-hash"></code></dd></div>
-            <div id="guardian-row"><dt>Guardian address</dt><dd><code id="guardian-address"></code></dd></div>
-          </dl>
-        </details>
-        <div id="safety" class="safety" hidden>
-          <h3>Freeze spending</h3>
-          <p id="guardian-note" class="muted message"></p>
-          <div class="actions">
-            <button class="secondary danger" id="freeze" type="button" hidden>Freeze now</button>
-            <button class="secondary" id="unfreeze" type="button" hidden>Unfreeze</button>
+      <p id="try-availability" class="muted message" role="status"></p>
+      <ol class="steps" id="try-setup" aria-label="Setup progress">
+        <li class="step" id="step-key" data-status="current">
+          <div class="step-head"><span class="step-marker" aria-hidden="true">1</span><h3>Create your vault key</h3><span class="visually-hidden step-state">Current step</span></div>
+          <div class="step-body" id="step-key-body"><p class="step-note">A post-quantum key that never leaves this browser.</p></div>
+        </li>
+        <li class="step" id="step-account" data-status="upcoming">
+          <div class="step-head"><span class="step-marker" aria-hidden="true">2</span><h3>Open a funded test account</h3><span class="visually-hidden step-state">Not started</span></div>
+          <div class="step-summary" id="try-account" hidden>
+            <p class="message">Your account is ready.</p>
+            <a class="text-link account-address" id="try-address"></a>
           </div>
-        </div>
-      </section>
-
-      <section class="panel try-setup" id="try-setup" hidden aria-labelledby="try-setup-title">
-        <h2 id="try-setup-title">Set up your demo account</h2>
-        <div id="try-create" hidden>
-          <p class="message">Your funded test account comes with 0.06 tUSD8 and gas for the shopping trip.</p>
-          <button class="button" id="try-sponsor" type="button">Create my account</button>
-        </div>
-        <div id="try-account" hidden>
-          <p class="message">Your account is ready.</p>
-          <a class="text-link account-address" id="try-address"></a>
-        </div>
-        <ul id="try-proof" class="proof-list"></ul>
-        <div id="try-connect" hidden>
-          <h3>Connect an agent</h3>
-          <p class="message">The scripted demo agent makes three sample payments. A real agent uses the same account through the MCP server.</p>
-          <div class="actions">
-            <button class="secondary" id="try-hosted" type="button">Demo agent (hosted)</button>
-            <button class="secondary" id="try-own" type="button">My own agent (MCP)</button>
+          <div class="step-body">
+            <div id="try-create" hidden>
+              <p class="message">It comes with 0.06 test dollars (tUSD8) and gas for the shopping trip.</p>
+              <button class="button button-primary" id="try-sponsor" type="button">Create my account</button>
+            </div>
           </div>
-          <div id="try-mcp" hidden>
-            <p class="message">Your session key is shown once. Keep it private. Copy these values into a private <code>mcp.env</code> outside the repository.</p>
-            <label for="try-env">mcp.env</label>
-            <textarea id="try-env" readonly rows="4" spellcheck="false" autocomplete="off"></textarea>
-            <button class="secondary" id="try-copy" type="button">Copy mcp.env</button>
-            <details>
-              <summary>MCP configuration</summary>
-              <p class="message">Run <code>pnpm install</code> in the Quantum Brake repo. Replace the paths below and add the block to Claude Code’s <code>.mcp.json</code> or Claude Desktop’s configuration.</p>
-              <pre>{
+        </li>
+        <li class="step" id="step-limits" data-status="upcoming">
+          <div class="step-head"><span class="step-marker" aria-hidden="true">3</span><h3>Set your agent’s limits</h3><span class="visually-hidden step-state">Not started</span></div>
+          <div class="step-body">
+            <div id="try-connect" hidden>
+              <p class="message">A scripted demo agent makes three sample payments for you.</p>
+              <div class="actions">
+                <button class="button button-primary" id="try-hosted" type="button">Demo agent (hosted)</button>
+              </div>
+              <p class="alt-choice">Or connect a real agent through MCP: <button class="link-button" id="try-own" type="button">My own agent (MCP)</button></p>
+              <div id="try-mcp" class="mcp" hidden>
+                <p class="message">Your session key is shown once. Keep it private. Copy these values into a private <code>mcp.env</code> outside the repository.</p>
+                <label for="try-env">mcp.env</label>
+                <textarea id="try-env" readonly rows="4" spellcheck="false" autocomplete="off"></textarea>
+                <div class="actions"><button class="button" id="try-copy" type="button">Copy mcp.env</button></div>
+                <details class="disclosure">
+                  <summary>MCP configuration</summary>
+                  <p class="message">Run <code>pnpm install</code> in the Quantum Brake repo. Replace the paths below and add the block to Claude Code’s <code>.mcp.json</code> or Claude Desktop’s configuration.</p>
+                  <pre>{
   "mcpServers": {
     "quantum-brake": {
       "command": "/absolute/path/to/node",
@@ -159,59 +101,189 @@
     }
   }
 }</pre>
-            </details>
-            <button class="button" id="try-mcp-confirm" type="button">I saved my session key</button>
+                </details>
+                <div class="actions"><button class="button button-primary" id="try-mcp-confirm" type="button">I saved my session key</button></div>
+              </div>
+            </div>
+            <form id="try-allowance" class="form" hidden>
+              <p id="try-choice" class="message"></p>
+              <p class="message">These limits let the agent buy the 0.01 report and ask you about the 0.05 report. Four blocked attempts in a day freeze spending.</p>
+              <div class="field-row">
+                <div class="field"><label for="try-payment-cap">Per-payment limit (tUSD8)</label>
+                  <input id="try-payment-cap" inputmode="decimal" value="0.02" required></div>
+                <div class="field"><label for="try-daily-cap">Daily limit (tUSD8)</label>
+                  <input id="try-daily-cap" inputmode="decimal" value="0.20" required></div>
+              </div>
+              <div class="field"><label for="try-expiry">Expires in (days)</label>
+                <input id="try-expiry" type="number" min="1" max="365" step="1" value="7" required></div>
+              <div class="field"><label for="try-shop">Demo shop address</label>
+                <input id="try-shop" autocapitalize="off" autocomplete="off" spellcheck="false" required></div>
+              <button class="button button-primary button-wide" id="try-set" type="submit">Set allowance with vault key</button>
+            </form>
           </div>
+        </li>
+        <li class="step" id="step-trip" data-status="upcoming">
+          <div class="step-head"><span class="step-marker" aria-hidden="true">4</span><h3>Send it shopping</h3><span class="visually-hidden step-state">Not started</span></div>
+          <div class="step-body">
+            <p class="step-note mcp-note">Start your MCP server. Its payments show in Activity, and held ones appear at the top of this page.</p>
+            <section class="trip" id="try-trip" hidden aria-labelledby="trip-title">
+              <h4 class="visually-hidden" id="trip-title">Shopping trip</h4>
+              <p class="message">The demo agent tries three payments: a small report, an unfamiliar shop and a bigger report.</p>
+              <button class="button button-primary" id="try-run" type="button">Run a shopping trip</button>
+              <ol id="trip-results" class="trip-results"></ol>
+              <div class="working-row" id="trip-working">
+                <span class="spinner" aria-hidden="true"></span>
+                <p id="trip-message" class="message" role="status"></p>
+                <p class="wait" id="trip-wait" hidden><span class="wait-time" aria-hidden="true"></span> <span class="wait-note" aria-live="polite"></span></p>
+              </div>
+            </section>
+          </div>
+        </li>
+        <li class="step" id="step-approve" data-status="upcoming">
+          <div class="step-head"><span class="step-marker" aria-hidden="true">5</span><h3>Approve the held payment</h3><span class="visually-hidden step-state">Not started</span></div>
+          <div class="step-body"><p class="step-note">It waits at the top of this page. Check the shop and the amount, then approve with your vault key.</p></div>
+        </li>
+      </ol>
+      <div class="receipts-log">
+        <ul id="try-proof" class="proof-list" aria-label="Setup transactions"></ul>
+        <div class="working-row" id="try-working">
+          <span class="spinner" aria-hidden="true"></span>
+          <p id="try-message" class="message" role="status"></p>
+          <p class="wait" id="try-wait" hidden><span class="wait-time" aria-hidden="true"></span> <span class="wait-note" aria-live="polite"></span></p>
         </div>
-        <form id="try-allowance" hidden>
-          <h3>Set the allowance</h3>
-          <p id="try-choice" class="message"></p>
-          <p class="message">The suggested limits let the agent buy the 0.01 tUSD8 report and ask you to approve the 0.05 tUSD8 report. Four blocked attempts in a day freeze spending.</p>
-          <label for="try-payment-cap">Per-payment limit (tUSD8)</label>
-          <input id="try-payment-cap" inputmode="decimal" value="0.02" required>
-          <label for="try-daily-cap">Daily limit (tUSD8)</label>
-          <input id="try-daily-cap" inputmode="decimal" value="0.20" required>
-          <label for="try-expiry">Expires in (days)</label>
-          <input id="try-expiry" type="number" min="1" max="365" step="1" value="7" required>
-          <label for="try-shop">Demo shop address</label>
-          <input id="try-shop" autocapitalize="off" autocomplete="off" spellcheck="false" required>
-          <button class="button" id="try-set" type="submit">Set allowance with vault key</button>
+        <a id="try-fallback" class="text-link" hidden>See a finished demo</a>
+      </div>
+      <p class="onboarding-links"><a class="button" id="read-only-demo">See a finished demo</a></p>
+    </section>
+
+    <div id="vault-slot">
+      <section class="vault-panel" id="vault-card" aria-labelledby="vault-title">
+        <div class="vault-head"><h2 id="vault-title">Vault key</h2></div>
+        <p id="vault-note" class="muted message"></p>
+        <form id="vault-form" class="form" hidden>
+          <div class="field"><label for="password">Vault password</label>
+            <input id="password" type="password" required></div>
+          <div class="field" id="confirm-label" hidden><label for="confirm-password">Confirm password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password"></div>
+          <button id="vault-submit" class="button button-primary button-wide" type="submit"></button>
         </form>
-        <p id="try-message" class="muted message" role="status"></p>
-        <a id="try-fallback" class="text-link" hidden>Explore the read-only demo ↗</a>
+        <button class="button button-wide" id="passkey-unlock" type="button" hidden>Use Face ID / fingerprint</button>
+        <progress id="key-progress" aria-label="Vault key generation" max="1024" value="0" hidden></progress>
+        <p id="vault-message" class="message" role="status"></p>
       </section>
+    </div>
 
-      <section class="panel try-trip" id="try-trip" hidden aria-labelledby="trip-title">
-        <h2 id="trip-title">Shopping trip</h2>
-        <p class="message">Follow the scripted demo agent as it tries three payments.</p>
-        <button class="button" id="try-run" type="button">Run a shopping trip</button>
-        <p id="trip-message" class="muted message" role="status"></p>
-        <ol id="trip-results" class="cards activity-list"></ol>
-      </section>
+    <section class="summary" id="account-panel" aria-labelledby="summary-title" hidden>
+      <h2 id="summary-title">Balance and limits</h2>
+      <p class="balance"><span class="balance-label">Balance in test dollars (tUSD8)</span><strong id="balance" class="figure"></strong></p>
+      <div class="meter-label"><label for="spent-meter">Spent today</label><strong id="spent" class="figure"></strong></div>
+      <meter id="spent-meter" min="0" max="100" value="0"></meter>
+      <dl class="metrics">
+        <div><dt>Daily limit</dt><dd id="daily"></dd></div>
+        <div><dt>Per-payment limit</dt><dd id="per-payment"></dd></div>
+        <div><dt>Allowance expires</dt><dd id="expires"></dd></div>
+        <div><dt>Waiting for approval</dt><dd id="pending-count"></dd></div>
+      </dl>
+      <a id="account-proof" class="text-link">View account on Aevum</a>
+    </section>
 
-      <section class="panel activity-panel" id="activity-panel" hidden aria-labelledby="activity-title">
-        <div class="heading-row"><h2 id="activity-title">Activity</h2><span class="network"><span></span>Aevum testnet</span></div>
-        <p id="activity-message" class="muted message" role="status"></p>
-        <ol class="cards activity-list" id="activity-list"></ol>
-        <button class="secondary" id="older" type="button" hidden>Load older activity</button>
-      </section>
+    <section class="activity" id="activity-panel" hidden aria-labelledby="activity-title">
+      <h2 id="activity-title">Activity</h2>
+      <p id="activity-message" class="muted message" role="status"></p>
+      <ol class="feed" id="activity-list"></ol>
+      <button class="button" id="older" type="button" hidden>Load older activity</button>
+    </section>
 
-      <details class="panel technical" id="technical" hidden>
+    <section class="safety" id="safety" hidden aria-labelledby="safety-title">
+      <h2 id="safety-title">Freeze spending</h2>
+      <p id="guardian-note" class="muted message"></p>
+      <div class="actions">
+        <button class="button button-freeze" id="freeze" type="button" hidden>Freeze now</button>
+      </div>
+    </section>
+
+    <div class="disclosures">
+      <details class="disclosure" id="key-settings">
+        <summary>Key settings</summary>
+        <div class="disclosure-body">
+          <p class="setting-line">Vault <span id="vault-state" class="chip" hidden></span></p>
+          <p id="approval-count" class="approval-count" hidden></p>
+          <div class="actions">
+            <button class="button" id="lock" type="button" hidden>Lock vault</button>
+            <button class="button" id="backup" type="button" hidden>Download encrypted backup</button>
+          </div>
+          <details class="disclosure" id="passkey-setup" hidden>
+            <summary>Set up a passkey</summary>
+            <form id="passkey-form" class="form">
+              <p class="message">Use Face ID, a fingerprint, or your device’s screen lock. Your password still works.</p>
+              <div class="field"><label for="passkey-password">Confirm your vault password</label>
+                <input id="passkey-password" type="password" autocomplete="current-password" required></div>
+              <button class="button button-primary" id="passkey-enable" type="submit">Turn on passkey</button>
+            </form>
+          </details>
+          <details class="disclosure" id="restore">
+            <summary>Restore an encrypted backup</summary>
+            <form id="restore-form" class="form">
+              <div class="field"><label for="backup-file">Backup file</label>
+                <input id="backup-file" type="file" accept=".json,application/json"></div>
+              <div class="field"><label for="backup-text">Or paste the encrypted backup</label>
+                <textarea id="backup-text" rows="3" maxlength="100000"></textarea></div>
+              <div class="field"><label for="backup-password">Backup password</label>
+                <input id="backup-password" type="password" autocomplete="current-password" required></div>
+              <button class="button button-primary" type="submit">Restore backup</button>
+            </form>
+          </details>
+          <details class="disclosure" id="setup-values" hidden>
+            <summary>Account setup values</summary>
+            <dl class="setup-values">
+              <div><dt>Owner key hash</dt><dd><code id="owner-hash"></code></dd></div>
+              <div id="guardian-row"><dt>Guardian address</dt><dd><code id="guardian-address"></code></dd></div>
+            </dl>
+          </details>
+          <button class="button button-quiet" id="start-over" type="button" hidden>Start over</button>
+        </div>
+      </details>
+
+      <details class="disclosure" id="technical" hidden>
         <summary>Technical details</summary>
-        <dl class="metrics">
+        <dl class="metrics disclosure-body">
+          <div><dt>Network</dt><dd id="network-block"></dd></div>
           <div><dt>Owner key epoch</dt><dd id="epoch"></dd></div>
           <div><dt>Approvals used on-chain</dt><dd id="used"></dd></div>
           <div><dt>Last approval transaction gas</dt><dd id="gas"></dd></div>
+          <div><dt>Vault key generation</dt><dd id="key-time">Not in this session</dd></div>
           <div><dt>Verifier</dt><dd><a id="verifier" class="text-link"></a></dd></div>
           <div><dt>Factory</dt><dd><a id="factory" class="text-link"></a></dd></div>
         </dl>
       </details>
+
+      <details class="disclosure" id="other-account">
+        <summary>View another account</summary>
+        <form id="account-form" class="form disclosure-body">
+          <div class="field"><label for="account">Account address</label>
+            <input id="account" name="account" required pattern="0[xX][0-9a-fA-F]{40}"
+              autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+          <button class="button" id="account-load" type="submit">Load account</button>
+        </form>
+      </details>
     </div>
-    <div id="operation" role="status" hidden>
-      <span id="operation-message"></span>
+
+    <div id="operation" class="operation" role="status" hidden>
+      <div class="operation-head">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="operation-message"></span>
+      </div>
+      <ol class="op-steps" id="operation-steps" aria-hidden="true">
+        <li data-step="prepare">Prepare</li>
+        <li data-step="send">Send to Aevum</li>
+        <li data-step="confirm">Confirmed</li>
+      </ol>
+      <p class="wait" id="operation-wait" hidden><span class="wait-time" aria-hidden="true"></span> <span class="wait-note" aria-live="polite"></span></p>
       <code id="operation-hash" hidden></code>
-      <a id="operation-proof" hidden>View transaction ↗</a>
-      <button class="secondary" id="dismiss" type="button" hidden>Dismiss</button>
+      <div class="operation-actions">
+        <a id="operation-proof" class="text-link" hidden>View transaction</a>
+        <button class="button button-small" id="dismiss" type="button" hidden>Dismiss</button>
+      </div>
     </div>
     <footer class="wallet-note">To install on iPhone, open Safari’s Share menu and select Add to Home Screen.</footer>
   </main>

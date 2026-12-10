@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { brakeAccountAbi } from '@quantum-brake/brake-sdk'
 import { encodeEventTopics, encodeAbiParameters, parseAbiParameters, type Hex } from 'viem'
-import { decodeActivity, mergeActivity, reasonText, type RawLog } from '../app/activity.ts'
+import { decodeActivity, groupActivity, mergeActivity, reasonText, type Activity, type RawLog } from '../app/activity.ts'
 
-const payee = '0x0000000000000000000000000000000000000002'
+const payee = '0x0000000000000000000000000000000000000002' as const
 const ref = `0x${'ab'.repeat(32)}` as const
 const concreteTopics = (topics: ReturnType<typeof encodeEventTopics>) =>
   topics.filter((topic): topic is Hex => typeof topic === 'string')
@@ -47,4 +47,18 @@ test('maps contract reasons to plain words', () => {
   assert.equal(reasonText('Queued', 1), 'over your per-payment limit')
   assert.equal(reasonText('Queued', 2), 'over your daily limit')
   assert.equal(reasonText('Queued', 99), 'Reason unavailable')
+})
+
+test('groups a queued payment with its approval and the payment it made, newest first', () => {
+  const at = (block: bigint, index: number, tx: `0x${string}`) => ({ block, index, tx, time: undefined })
+  const approvalTx = `0x${'33'.repeat(32)}` as const
+  const events: Activity[] = [
+    { ...at(20n, 1, `0x${'44'.repeat(32)}`), kind: 'Frozen' as const, until: 300n },
+    { ...at(15n, 2, approvalTx), kind: 'Paid' as const, amount: 50000n, payee },
+    { ...at(15n, 1, approvalTx), kind: 'Approved' as const, id: 2n },
+    { ...at(14n, 0, `0x${'55'.repeat(32)}`), kind: 'Blocked' as const, amount: 10000n, payee, reason: 'Not on your shop list' },
+    { ...at(12n, 7, source.tx), kind: 'Queued' as const, id: 2n, amount: 50000n, payee, reason: 'over your per-payment limit' },
+  ]
+  assert.deepEqual(groupActivity(events).map(({ events }) => events.map((event) => event.kind)),
+    [['Frozen'], ['Paid', 'Approved', 'Queued'], ['Blocked']])
 })

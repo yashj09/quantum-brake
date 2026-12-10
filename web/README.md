@@ -93,7 +93,7 @@ RPC_URL=http://127.0.0.1:8545 pnpm --filter @quantum-brake/web dev:fork
 
 To rehearse onboarding, set `FORK_DEMO=1` when starting `dev:fork` and visit `http://localhost:3000/app/`. The fork harness creates temporary funded test signers and a test master secret. All writes, including the browser's bundler-shaped relay, stay on the loopback fork.
 
-To rehearse an existing account, create a vault at `http://127.0.0.1:3000/app/` and open **Account setup values**. Pass the displayed public values to the dev fixture:
+To rehearse an existing account, create a vault at `http://127.0.0.1:3000/app/`, open **Key settings** and then **Account setup values**. Pass the displayed public values to the dev fixture:
 
 ```sh
 RPC_URL=http://127.0.0.1:8545 pnpm --filter @quantum-brake/web dev:account "$OWNER_HASH" "$GUARDIAN_ADDRESS"

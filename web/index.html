@@ -4,82 +4,166 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Let your AI agent pay within limits. Approve larger payments with a post-quantum key verified on QDay Aevum.">
-  <meta name="theme-color" content="#f1f5fa">
+  <meta name="theme-color" content="#f9f7ef">
   <title>Quantum Brake | The approval layer for agent payments</title>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/receipt.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@700&family=Instrument+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="receipt.js" defer></script>
 </head>
-<body>
+<body class="landing">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header frame">
     <a class="brand" href="/" aria-label="Quantum Brake home">
-      <img src="/favicon.svg" alt="" width="36" height="36">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="10.5" y="9" width="4" height="14" rx="1.5"/><rect x="17.5" y="9" width="4" height="14" rx="1.5"/></svg>
       <span>Quantum Brake</span>
     </a>
     <nav aria-label="Main"><a href="#proof">On-chain proof</a><a href="/app/">Approval app</a></nav>
   </header>
   <main id="main">
+    <div class="hero-band">
     <section class="hero frame" aria-labelledby="headline">
       <div class="hero-copy">
-        <h1 id="headline">The approval layer for agent payments.</h1>
-        <p>Your agent pays approved shops within the limits you set. Approve larger payments with a post-quantum key verified on QDay Aevum.</p>
-        <a class="button" href="#receipt-preview" data-demo-link>Preview outcomes</a>
+        <h1 id="headline">Your agent pays. You hold the brake.</h1>
+        <p class="lead">Bigger payments wait for your post-quantum approval on QDay Aevum.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="/app/">Try it: approve a payment</a>
+          <a class="button" href="/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&amp;demo=1">See a finished demo</a>
+        </div>
       </div>
-      <div class="preview" id="receipt-preview" tabindex="-1" aria-label="Interactive payment preview">
-        <div class="preview-header">
-          <span>Pip’s wallet</span>
-          <span class="preview-tag">Illustrative preview</span>
-        </div>
-        <div class="receipt-stage">
-          <div class="receipt" id="receipt" data-state="paid" role="status" aria-atomic="true">
-            <div class="receipt-top">
-              <span class="merchant" id="merchant">Corner Café</span>
-              <span class="status" id="payment-status">Paid</span>
+      <div class="stack" id="receipt-preview" aria-label="The three outcomes of an agent payment">
+        <div class="tray-float">
+          <div class="tray" data-tilt>
+            <div class="receipts" aria-hidden="true">
+              <article class="receipt" data-outcome="paid" data-depth="0">
+                <div class="receipt-top"><span>Demo report shop</span><span>Basic report</span></div>
+                <p class="receipt-amount">0.01 <span>tUSD8</span></p>
+                <p class="receipt-reason">Within your 0.02 per-payment limit.</p>
+                <span class="stamp">Paid</span>
+              </article>
+              <article class="receipt" data-outcome="blocked" data-depth="1">
+                <div class="receipt-top"><span>Unknown address</span><span>Unfamiliar shop</span></div>
+                <p class="receipt-amount">0.01 <span>tUSD8</span></p>
+                <p class="receipt-reason">Not on your shop list. No tokens moved.</p>
+                <span class="stamp stamp-grey">Blocked</span>
+              </article>
+              <article class="receipt" data-outcome="approval" data-depth="2">
+                <div class="receipt-top"><span>Demo report shop</span><span>Full report</span></div>
+                <p class="receipt-amount">0.05 <span>tUSD8</span></p>
+                <p class="receipt-reason">Over your per-payment limit. It waits for your vault key.</p>
+                <span class="stamp stamp-held">Held for you</span>
+              </article>
             </div>
-            <div class="amount"><span id="payment-amount">0.05</span> <span class="currency">tUSD8</span></div>
-            <p id="payment-reason">An approved shop, within your 0.25 tUSD8 payment limit.</p>
           </div>
         </div>
-        <div class="limits" aria-label="Example wallet limits">
-          <div><span>Per payment</span><strong>0.25 tUSD8</strong></div>
-          <div><span>Daily limit</span><strong>2.00 tUSD8</strong></div>
+        <div class="outcomes" role="group" aria-label="Show a payment outcome">
+          <button type="button" data-outcome="paid" aria-controls="receipt" aria-pressed="true">Paid</button>
+          <button type="button" data-outcome="blocked" aria-controls="receipt" aria-pressed="false">Blocked</button>
+          <button type="button" data-outcome="approval" aria-controls="receipt" aria-pressed="false">Held for you</button>
         </div>
-        <div class="preview-footer">
-          <p id="examples-label">Explore a payment outcome</p>
-          <div class="outcomes" role="group" aria-labelledby="examples-label">
-            <button type="button" data-outcome="paid" aria-controls="receipt" aria-pressed="true">Paid</button>
-            <button type="button" data-outcome="blocked" aria-controls="receipt" aria-pressed="false">Blocked</button>
-            <button type="button" data-outcome="approval" aria-controls="receipt" aria-pressed="false">Needs approval</button>
-          </div>
-        </div>
-        <noscript><p class="no-script">Enable JavaScript to explore the other payment outcomes.</p></noscript>
+        <p class="visually-hidden" id="receipt" role="status" aria-atomic="true">Paid: 0.01 tUSD8 to Demo report shop, within your 0.02 per-payment limit.</p>
       </div>
     </section>
-    <section class="controls frame" aria-labelledby="controls-title">
-      <h2 id="controls-title">Agent, merchant, owner</h2>
-      <dl>
-        <div><dt>Agent</dt><dd>Connect Claude to pay, buy reports and read receipts. <a href="https://github.com/yashj09/quantum-brake/tree/main/packages/brake-mcp#readme">Connect through MCP</a>.</dd></div>
-        <div><dt>Merchant</dt><dd>Quote a price over HTTP 402 and verify settlement before delivery. <a href="https://github.com/yashj09/quantum-brake#accept-payments-as-a-merchant">Integrate payments</a>.</dd></div>
-        <div><dt>Owner</dt><dd>Review activity, approve or decline with your vault key, and freeze spending from your phone. <a href="/app/#try-intro">Open Try it</a>.</dd></div>
+    </div>
+
+    <section class="section frame" id="how" aria-labelledby="how-title">
+      <div class="section-head">
+        <h2 id="how-title">The brake, on your phone</h2>
+        <p>Screens from a browser run of the app on a local Aevum fork.</p>
+      </div>
+      <div class="bands">
+        <article class="band">
+          <div class="band-copy">
+            <span class="band-number" aria-hidden="true">1</span>
+            <h3>It holds the bigger payment</h3>
+            <p>You see the shop, the amount and why it waited. Approve with your vault key, or decline.</p>
+          </div>
+          <figure class="phone">
+            <img src="media/approval.webp" width="780" height="1080" alt="The approval screen: your agent wants to pay 0.05 tUSD8 to the demo report shop, over your per-payment limit, with Approve with vault key and Decline buttons." loading="lazy">
+          </figure>
+        </article>
+        <article class="band band-2">
+          <div class="band-copy">
+            <span class="band-number" aria-hidden="true">2</span>
+            <h3>Every outcome is on the record</h3>
+            <p>Paid, blocked, held and approved, each with its Aevum transaction.</p>
+          </div>
+          <figure class="phone">
+            <img src="media/activity.webp" width="780" height="1080" alt="The activity feed: a frozen account, a held payment approved and paid, a blocked attempt and a paid report, each with a transaction link." loading="lazy">
+          </figure>
+        </article>
+      </div>
+    </section>
+
+    <section class="section frame" id="parts" aria-labelledby="parts-title">
+      <div class="section-head">
+        <h2 id="parts-title">One account, three sides</h2>
+        <p>The agent pays, the shop checks, the owner decides.</p>
+      </div>
+      <dl class="ledger">
+        <div>
+          <dt>Agent<span>MCP server</span></dt>
+          <dd>Claude pays, buys reports and reads receipts within your limits.</dd>
+          <dd><a class="text-link" href="https://github.com/yashj09/quantum-brake/tree/main/packages/brake-mcp#readme">Connect through MCP</a></dd>
+        </div>
+        <div>
+          <dt>Merchant<span>HTTP 402 and a verifier</span></dt>
+          <dd>Quote a price over HTTP 402 and verify settlement before delivery.</dd>
+          <dd><a class="text-link" href="https://github.com/yashj09/quantum-brake#accept-payments-as-a-merchant">Integrate payments</a></dd>
+        </div>
+        <div>
+          <dt>Owner<span>The approval app</span></dt>
+          <dd>Approve or decline with your vault key, and freeze spending from your phone.</dd>
+          <dd><a class="text-link" href="/app/#try-intro">Open the app</a></dd>
+        </div>
       </dl>
     </section>
-    <section class="proof frame" id="proof" aria-labelledby="proof-title">
-      <div class="proof-content">
-        <div>
-          <h2 id="proof-title">Built on QDay Aevum.</h2>
-          <p>Follow a paid report, a blocked attempt, a queued payment and its owner approval on Aevum testnet. <a href="https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8">Open the approval receipt</a>.</p>
+
+    <section class="section frame" id="proof" aria-labelledby="proof-title">
+      <div class="section-head">
+        <h2 id="proof-title">Receipts from Aevum testnet</h2>
+        <p>One recorded run, each step a successful transaction.</p>
+      </div>
+      <div class="proof-grid">
+        <ul class="labels">
+          <li class="label">
+            <span class="stamp">Paid</span>
+            <p>Basic report settled for 0.05 tUSD8.</p>
+            <a href="https://explorer-test.qday.info/tx/0xa705473bca8dc42a27233c05f5febe4b4e320ce82e86df17d5b74bb14321c4e9">Open the payment</a>
+          </li>
+          <li class="label">
+            <span class="stamp stamp-grey">Blocked</span>
+            <p>Unapproved recipient, no tUSD8 transfer.</p>
+            <a href="https://explorer-test.qday.info/tx/0x05df19906e88fa8cfc5eea6454c6517d5d7b73e6c18c3d5135a7a5092babd0ce">Open the attempt</a>
+          </li>
+          <li class="label">
+            <span class="stamp stamp-held">Held for you</span>
+            <p>Full report at 0.50 tUSD8, waiting for the owner.</p>
+            <a href="https://explorer-test.qday.info/tx/0x619d7e81db014e29952a9f4dc1c0f225f3bcafd0951e2ef8b16331a202080f5a">Open the hold</a>
+          </li>
+          <li class="label">
+            <span class="stamp">Approved</span>
+            <p>The owner’s post-quantum approval settled it.</p>
+            <a href="https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8">Open the approval receipt</a>
+          </li>
+        </ul>
+        <div class="figure-block">
+          <p class="figure">166,694 gas</p>
+          <p>Median cost to verify one LMS signature on-chain, across 40 fixture signatures.</p>
+          <a href="https://github.com/yashj09/quantum-brake#testnet-proof">View purchase receipts</a>
         </div>
-        <a class="button button-outline" href="https://github.com/yashj09/quantum-brake#testnet-proof">View purchase receipts</a>
       </div>
     </section>
   </main>
   <footer class="site-footer frame">
-    <span>Quantum Brake</span>
-    <span>QDay Aevum Builder Challenge</span>
+    <p class="mast">Quantum Brake</p>
+    <div class="footer-links">
+      <a href="https://github.com/yashj09/quantum-brake">Source on GitHub</a>
+      <a href="https://github.com/yashj09/quantum-brake/blob/main/docs/gas.md">Gas measurements</a>
+      <span>QDay Aevum Builder Challenge</span>
+    </div>
   </footer>
 </body>
 </html>

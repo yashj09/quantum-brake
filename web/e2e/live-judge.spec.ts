@@ -1,10 +1,15 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // Runs the judge path against the deployed site and live Aevum. It spends from the demo sponsor, so it only
 // runs when LIVE_ORIGIN is set: LIVE_ORIGIN=https://quantum-brake.vercel.app pnpm exec playwright test --config e2e/playwright.config.ts live-judge
 const origin = process.env.LIVE_ORIGIN
 const timeout = { timeout: 180_000 }
 const password = 'live judge rehearsal'
+// Backup, passkey, lock and start over live under the collapsed Key settings disclosure.
+const openKeySettings = async (page: Page) => {
+  const settings = page.locator('#key-settings')
+  if (!await settings.evaluate((details) => (details as HTMLDetailsElement).open)) await settings.locator('summary').first().click()
+}
 
 test('judge path on the live site', async ({ browser }) => {
   test.skip(!origin, 'set LIVE_ORIGIN to run against a deployment')
@@ -82,12 +87,13 @@ test('judge path on the live site', async ({ browser }) => {
     return link(page.locator('#trip-full a'))
   })
   await step('passkey unlock', async () => {
-    await page.getByText('Set up passkey unlock').click()
+    await openKeySettings(page)
+    await page.getByText('Set up a passkey').click()
     await page.getByLabel('Confirm your vault password').fill(password)
-    await page.getByRole('button', { name: 'Enable passkey unlock' }).click()
+    await page.getByRole('button', { name: 'Turn on passkey' }).click()
     await expect(page.locator('#vault-message')).toContainText('Passkey unlock enabled', timeout)
     await page.getByRole('button', { name: 'Lock vault' }).click()
-    await page.getByRole('button', { name: 'Unlock with Face ID / fingerprint' }).click()
+    await page.getByRole('button', { name: 'Use Face ID / fingerprint' }).click()
     await expect(page.locator('#vault-message')).toHaveText('Vault unlocked with passkey.', timeout)
   })
   await step('approve (owner lane via bundler)', async () => {

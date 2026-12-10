@@ -18,11 +18,11 @@ import { serveApi } from './serve-api.ts'
 
 const mime = new Map([
   ['.html', 'text/html'], ['.js', 'text/javascript'], ['.css', 'text/css'], ['.png', 'image/png'],
-  ['.svg', 'image/svg+xml'], ['.webmanifest', 'application/manifest+json'],
+  ['.svg', 'image/svg+xml'], ['.webmanifest', 'application/manifest+json'], ['.webp', 'image/webp'],
 ])
 const assets = new Set(['/app/', '/styles.css', '/favicon.svg', '/app/wallet.css', '/app/wallet.js', '/app/key-worker.js',
   '/app/service-worker.js', '/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png',
-  '/', '/receipt.js'])
+  '/', '/receipt.js', '/media/approval.webp', '/media/activity.webp'])
 
 export async function serveFork(rpcUrl: string, enableDemo = false, { lagSponsorReads = false } = {}) {
   const { client, wallet, relayer, transport } = await localFork(rpcUrl)

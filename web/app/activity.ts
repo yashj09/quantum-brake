@@ -59,3 +59,18 @@ export function mergeActivity(previous: readonly Activity[], incoming: readonly 
   }
   return [...index.values()].sort((a, b) => a.block > b.block ? -1 : a.block < b.block ? 1 : b.index - a.index)
 }
+
+// One entry per payment: a queued payment, its approval or decline, and the payment the approval made.
+export function groupActivity(events: readonly Activity[]) {
+  const approvals = new Map(events.flatMap((event) => event.kind === 'Approved' ? [[event.tx, event.id] as const] : []))
+  const groups = new Map<string, Activity[]>()
+  for (const event of events) {
+    const id = event.kind === 'Paid' ? approvals.get(event.tx)
+      : event.kind === 'Queued' || event.kind === 'Approved' || event.kind === 'Declined' ? event.id : undefined
+    const key = id === undefined ? `${event.block}:${event.index}` : `pending:${id}`
+    const group = groups.get(key)
+    if (group) group.push(event)
+    else groups.set(key, [event])
+  }
+  return [...groups.values()].map((group) => ({ events: group }))
+}

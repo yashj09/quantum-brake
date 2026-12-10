@@ -4,12 +4,17 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { aevum, brakeAccountAbi } from '@quantum-brake/brake-sdk'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createPublicClient, http, type Address, type Hash } from 'viem'
 import { withFork } from './fork.ts'
 
 const exec = promisify(execFile)
 const sendTimeout = { timeout: 60_000 }
+// Backup, passkey, lock and start over live under the collapsed Key settings disclosure.
+const openKeySettings = async (page: Page) => {
+  const settings = page.locator('#key-settings')
+  if (!await settings.evaluate((details) => (details as HTMLDetailsElement).open)) await settings.locator('summary').first().click()
+}
 
 test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smoke', async ({ browser }, info) => {
   await withFork(false, async ({ rpcUrl, origin }) => {
@@ -23,8 +28,10 @@ test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smok
     await page.getByLabel('Vault password', { exact: true }).fill('browser rehearsal password')
     await page.getByLabel('Confirm password', { exact: true }).fill('browser rehearsal password')
     await page.getByRole('button', { name: 'Create vault key' }).click()
-    await expect(page.locator('#vault-message')).toContainText(/Vault key created in [\d,.]+ ms/, sendTimeout)
-    console.log(await page.locator('#vault-message').textContent())
+    await expect(page.locator('#vault-message')).toContainText('Vault key created', sendTimeout)
+    await expect(page.locator('#key-time')).toHaveText(/^[\d,.]+ ms/)
+    console.log(`Vault key created in ${await page.locator('#key-time').textContent()}`)
+    await openKeySettings(page)
     await page.getByText('Account setup values').click()
     const downloadEvent = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download encrypted backup' }).click()
@@ -94,6 +101,7 @@ test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smok
     await expect(desktop.locator('#vault-note')).toContainText('Read-only')
     await expect(desktop.getByRole('button', { name: 'Freeze now' })).toBeHidden()
     assert.equal(await desktop.evaluate(() => document.documentElement.scrollWidth), 1366)
+    await openKeySettings(desktop)
     await desktop.getByText('Restore an encrypted backup').click()
     await desktop.getByLabel('Or paste the encrypted backup').fill(backup)
     await desktop.getByLabel('Backup password').fill('browser rehearsal password')
@@ -102,6 +110,7 @@ test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smok
     await expect(desktop.getByRole('button', { name: 'Unfreeze', exact: true })).toBeDisabled()
     await desktop.close()
 
+    await openKeySettings(page)
     await page.getByRole('button', { name: 'Lock vault' }).click()
     await expect(page.getByRole('button', { name: 'Unfreeze', exact: true })).toBeDisabled()
     await page.getByText('Restore an encrypted backup').click()
