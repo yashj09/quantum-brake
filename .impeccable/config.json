@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "web/index.html"
+        ],
+        "createdAt": "2026-12-10T20:53:59.839Z",
+        "reason": "user confirmed: chose the Hallmark Dose theme (warm morning paper) for the revamp"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "web/app/index.html"
+        ],
+        "createdAt": "2026-12-10T20:53:59.853Z",
+        "reason": "user confirmed: chose the Hallmark Dose theme (warm morning paper) for the revamp"
+      },
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-12-10T20:53:59.866Z",
+        "reason": "user confirmed: Instrument Sans is the body face of the Hallmark Dose theme the user chose"
+      }
+    ]
+  }
+}

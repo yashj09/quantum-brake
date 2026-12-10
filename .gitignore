@@ -33,3 +33,6 @@ __pycache__/
 web/test-results/
 
 /test-results/
+
+# design tool working files
+.hallmark/
