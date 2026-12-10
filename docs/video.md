@@ -6,7 +6,7 @@
 
 - Use a fresh account with its own MCP session key and a funded EntryPoint deposit. Choose **My own agent (MCP)** and keep the onboarding caps. The report tiers `demo-basic` and `demo-full` cost 0.01 and 0.05 tUSD8 respectively, as set in the [merchant demo](../web/server/demo.ts). Confirm that the configured merchant is on the account's allowlist.
 - Use a phone with WebAuthn PRF support for Face ID and lock the vault before filming approval. Use password unlock if passkey PRF is unavailable. Face ID unlocks the vault and the LMS key signs the UserOp.
-- Replace `<MERCHANT_ORIGIN>` with the tested merchant base, `<ACCOUNT>` with the fresh account and `<PENDING_ID>` with the result on screen. For the fallback use the [local fork](../web/README.md#local-fork-rehearsal), its merchant URL, and its approval app. Use a desktop browser at phone width for the local approval shot. Label all fork results as fork results. Use the [recorded testnet receipts](../README.md#testnet-proof) for live Aevum evidence.
+- Replace `<MERCHANT_ORIGIN>` with the tested merchant base, `<ACCOUNT>` with the fresh account and `<PENDING_ID>` with the result on screen. For the fallback use the [local fork](../web/README.md#local-fork-rehearsal), its merchant URL, and its approval app. Use a desktop browser at phone width for the local approval shot. Label all fork results as fork results. Use the [recorded testnet receipts](proof.md) for live Aevum evidence.
 - Keep the MCP environment file, session key, vault password and backups out of the capture. Use a new account for reshoots of the report purchases because each account and tier share a stable quote reference.
 
 ## Shots and exact Claude prompts

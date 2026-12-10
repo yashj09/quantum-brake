@@ -6,7 +6,7 @@ Quantum Brake used Aevum RPC, Blockscout, tUSD8 and the QDay ERC-4337 bundler. T
 
 - **Observation.** The November 14 response contained an empty Solidity compiler list. **Rechecked.** The list now includes Solidity 0.8.28, the version used by this project.
 - **Reproduce.** Run `curl -fsS https://explorer-test.qday.info/api/v2/smart-contracts/verification/config | jq '.solidity_compiler_versions | length'`.
-- **Impact.** The empty picker blocked verification during the build. Blockscout now reports partially verified source for all three deployed contracts (a partial match, because the build omits CBOR metadata). For the factory-created BrakeAccount, provide the ABI-encoded constructor arguments explicitly. The repository documents both [explorer verification](README.md#verified-source) and the independent [bytecode check](deployments/verification.md).
+- **Impact.** The empty picker blocked verification during the build. Blockscout now reports partially verified source for all three deployed contracts (a partial match, because the build omits CBOR metadata). For the factory-created BrakeAccount, provide the ABI-encoded constructor arguments explicitly. The repository documents both [explorer verification](docs/proof.md#verified-source) and the independent [bytecode check](deployments/verification.md).
 - **Suggestion.** Add a compiler-list health check and document Standard JSON Input verification for Foundry and CREATE2 deployments.
 
 ## 2. Chain registries

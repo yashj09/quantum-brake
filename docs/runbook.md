@@ -1,6 +1,52 @@
 # Runbook
 
-How to deploy to Aevum and run Spike B: one owner-lane UserOp, signed with an LMS key, through the Aevum bundler. Every command runs from the repository root.
+How to build and test the workspace, deploy to Aevum and run Spike B: one owner-lane UserOp, signed with an LMS key, through the Aevum bundler. Every command runs from the repository root.
+
+## Build and test
+
+Use Node 24 for the workspace and hosted build, pnpm as pinned in [package.json](../package.json), Foundry and gitleaks.
+
+```sh
+git clone --recurse-submodules https://github.com/yashj09/quantum-brake.git
+cd quantum-brake
+git config core.hooksPath .githooks
+pnpm install --frozen-lockfile
+pnpm build:contracts
+pnpm check:shanghai
+pnpm test:contracts
+pnpm -r test
+pnpm --filter @quantum-brake/web build
+```
+
+Tests: 157 Foundry test functions and 8 invariants in [contracts/test](../contracts/test), plus 6 LMS end-to-end and gas tests in [contracts/test-ffi](../contracts/test-ffi) (`FOUNDRY_PROFILE=ffi`). `pnpm -r test` runs 175 TypeScript tests: 118 in `packages/lms`, 22 in `packages/brake-sdk`, 5 in `packages/brake-mcp` and 30 in `web`.
+
+The fork rehearsals write to Anvil and require live upstream reads. If Spike B fails with `Excess blob gas not set`, see the [Shanghai workaround](#anvil-shanghai-workaround). The SDK live test and bytecode check only read Aevum.
+
+```sh
+pnpm rehearse:spike-b
+pnpm --filter @quantum-brake/brake-mcp test:fork
+pnpm --filter @quantum-brake/web exec playwright install chromium
+pnpm --filter @quantum-brake/web test:e2e
+pnpm --filter @quantum-brake/brake-sdk test:live
+pnpm verify:bytecode
+```
+
+## Environment
+
+Use [`.env.example`](../.env.example), the [web setup guide](../web/README.md) and the [MCP README](../packages/brake-mcp/README.md). Keep private keys and credentials out of git.
+
+| Variable | Use |
+|---|---|
+| `CHAIN_ID`, `EXPLORER_URL` | Example network settings for Aevum. |
+| `ENTRYPOINT`, `TUSD8` | Deployment overrides. The SDK uses the Aevum constants. |
+| `RPC_URL`, `BUNDLER_URL` | Default to `https://rpc-test.qday.info` and `https://bundler.qday.info`. |
+| `SUBMIT_MODE`, `RELAYER_PRIVATE_KEY` | Defaults to `bundler`. `self` uses a funded relayer's private key. |
+| `SPONSOR_PRIVATE_KEY` | Private key for the demo funding account. |
+| `AGENT_MASTER_SECRET` | Secret used by the scripted demo agent to derive session keys. |
+| `MERCHANT_ADDRESS` | Report payee. Set it to the sponsor's address to enable sponsored onboarding. |
+| `BRAKE_ACCOUNT`, `BRAKE_SESSION_KEY` | MCP account address and private session key. |
+| `BRAKE_APP_URL` | Base URL for MCP approval links. Defaults to the hosted approval app. |
+| `FORK_DEMO`, `PORT`, `FORK_URL`, `FORK_BLOCK`, `SCREENSHOT_DIR` | Local web harness and browser rehearsal options. |
 
 ## Rehearse on a fork first
 
