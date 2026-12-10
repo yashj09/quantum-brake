@@ -1,7 +1,7 @@
 import { encodePublicKey, M, sign, type LmsState } from '@quantum-brake/lms'
 import { bytesToHex, hexToBytes, keccak256, type Hash, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { clearState, decryptState, encryptState, encryptVault, parseBackup, unlockVault, type VaultEnvelope } from './vault-crypto.ts'
+import { clearState, decryptState, encryptState, encryptVault, parseBackup, unlockVault, unlockWithPasskey, wrapWithPasskey, type VaultEnvelope } from './vault-crypto.ts'
 import { signOnce, type Bitmap } from './vault-sign.ts'
 
 type StoredVault = { envelope: VaultEnvelope; ownerHash: Hash; publicKey: Hex; guardianKey?: Hex }
@@ -85,6 +85,20 @@ export class Vault {
     this.frontier = frontier
   }
 
+  async reset() {
+    return exclusive(async () => {
+      this.lock()
+      const db = await database()
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('vault', 'readwrite', { durability: 'strict' })
+        tx.objectStore('vault').clear()
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onabort = () => { db.close(); reject(tx.error) }
+      })
+      await this.refresh()
+    })
+  }
+
   async create(password: string, progress: (done: number) => void, mayUnlock: () => boolean) {
     return exclusive(async () => {
       if ((await read()).record) throw new Error('This browser already has a vault')
@@ -110,6 +124,32 @@ export class Vault {
     const { dataKey, state } = await unlockVault(this.record.envelope, password)
     clearState(state)
     if (mayUnlock()) this.#dataKey = dataKey
+  }
+
+  async enablePasskey(password: string, mayUnlock: () => boolean) {
+    return exclusive(async () => {
+      const ownerHash = this.record?.ownerHash
+      const checkUnlocked = () => {
+        if (!this.unlocked || !mayUnlock()) throw new Error('Unlock the vault before setting up a passkey.')
+      }
+      checkUnlocked()
+      const { record } = await read()
+      if (!record || record.ownerHash !== ownerHash) throw new Error('Vault changed. Unlock it again.')
+      const envelope = await wrapWithPasskey(record.envelope, password, checkUnlocked)
+      checkUnlocked()
+      await save({ ...record, envelope })
+      await this.refresh()
+    })
+  }
+
+  async unlockPasskey(mayUnlock: () => boolean) {
+    await this.refresh()
+    const record = this.record
+    if (!record) throw new Error('Create or restore a vault key first')
+    const { dataKey, state } = await unlockWithPasskey(record.envelope)
+    clearState(state)
+    await this.refresh()
+    if (mayUnlock() && this.record?.ownerHash === record.ownerHash) this.#dataKey = dataKey
   }
 
   async restore(json: string, password: string, mayUnlock: () => boolean) {

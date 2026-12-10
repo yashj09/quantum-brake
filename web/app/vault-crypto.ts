@@ -1,11 +1,17 @@
 import { I_BYTES, LEAVES, M, SEED_BYTES, TREE_NODES, type LmsState } from '@quantum-brake/lms'
 
+import { assertPasskey, createPasskey } from './passkey.ts'
+
 type Sealed = { iv: string; ciphertext: string }
+type PasskeyWrap = {
+  kdf: 'HKDF-SHA-256'; rpId: string; credentialId: string; salt: string; wrappedKey: Sealed
+}
 export type VaultEnvelope = {
   version: 1
   payload: Sealed
   unlock: {
     password: { kdf: 'PBKDF2-SHA-256'; iterations: 600000; salt: string; wrappedKey: Sealed }
+    passkey?: PasskeyWrap
   }
 }
 
@@ -15,6 +21,7 @@ const payloadBytes = 4 + SEED_BYTES + I_BYTES + treeBytes
 const encoder = new TextEncoder()
 const payloadContext = encoder.encode('quantum-brake/vault/v1')
 const passwordContext = encoder.encode('quantum-brake/password-wrap/v1')
+const passkeyContext = encoder.encode('quantum-brake/passkey-wrap/v1')
 const random = (size: number) => crypto.getRandomValues(new Uint8Array(size))
 function base64(data: Uint8Array) {
   let binary = ''
@@ -112,21 +119,80 @@ export function parseBackup(json: string): VaultEnvelope {
     || !validSeal(wrap.wrappedKey, 32) || !validSeal(vault.payload, payloadBytes)) {
     throw new Error('This is not a supported vault backup')
   }
+  const passkey = vault.unlock.passkey
+  if (passkey !== undefined && (passkey?.kdf !== 'HKDF-SHA-256'
+    || typeof passkey.rpId !== 'string' || !/^[a-z\d][a-z\d.-]{0,252}$/i.test(passkey.rpId)
+    || typeof passkey.credentialId !== 'string' || !bytes(passkey.credentialId).length || bytes(passkey.credentialId).length > 1023
+    || typeof passkey.salt !== 'string' || bytes(passkey.salt).length !== 32 || !validSeal(passkey.wrappedKey, 32))) {
+    throw new Error('This backup has an invalid passkey wrap')
+  }
   return vault
+}
+
+async function passwordDataKey(envelope: VaultEnvelope, password: string) {
+  const wrap = envelope.unlock.password
+  const kek = await passwordKey(password, bytes(wrap.salt))
+  return unseal(kek, wrap.wrappedKey, passwordContext)
+}
+
+async function openDataKey(envelope: VaultEnvelope, raw: ArrayBuffer) {
+  try {
+    const dataKey = await importDataKey(raw)
+    return { dataKey, state: await decryptState(envelope.payload, dataKey) }
+  } finally {
+    new Uint8Array(raw).fill(0)
+  }
 }
 
 export async function unlockVault(envelope: VaultEnvelope, password: string) {
   try {
-    const wrap = envelope.unlock.password
-    const kek = await passwordKey(password, bytes(wrap.salt))
-    const raw = await unseal(kek, wrap.wrappedKey, passwordContext)
-    try {
-      const dataKey = await importDataKey(raw)
-      return { dataKey, state: await decryptState(envelope.payload, dataKey) }
-    } finally {
-      new Uint8Array(raw).fill(0)
-    }
+    return await openDataKey(envelope, await passwordDataKey(envelope, password))
   } catch {
     throw new Error('Incorrect password or damaged vault backup')
+  }
+}
+
+async function passkeyKey(id: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>, rpId: string) {
+  const output = await assertPasskey(id, salt, rpId)
+  try {
+    const baseKey = await crypto.subtle.importKey('raw', output, 'HKDF', false, ['deriveKey'])
+    return await crypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256', salt, info: passkeyContext,
+    }, baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  } finally {
+    new Uint8Array(output).fill(0)
+  }
+}
+
+export async function wrapWithPasskey(envelope: VaultEnvelope, password: string, checkUnlocked: () => void): Promise<VaultEnvelope> {
+  const raw = new Uint8Array(await passwordDataKey(envelope, password).catch(() => {
+    throw new Error('Incorrect vault password.')
+  }))
+  try {
+    checkUnlocked()
+    const rpId = location.hostname
+    const salt = random(32)
+    const id = await createPasskey(salt, rpId)
+    checkUnlocked()
+    // Get the PRF output on assertion. Some authenticators only evaluate it here.
+    const key = await passkeyKey(id, salt, rpId)
+    const passkey: PasskeyWrap = {
+      kdf: 'HKDF-SHA-256', rpId, credentialId: base64(id), salt: base64(salt),
+      wrappedKey: await seal(key, raw, passkeyContext),
+    }
+    return { ...envelope, unlock: { ...envelope.unlock, passkey } }
+  } finally {
+    raw.fill(0)
+  }
+}
+
+export async function unlockWithPasskey(envelope: VaultEnvelope) {
+  const wrap = envelope.unlock.passkey
+  if (!wrap) throw new Error('This vault has no passkey. Use your password.')
+  const key = await passkeyKey(bytes(wrap.credentialId), bytes(wrap.salt), wrap.rpId)
+  try {
+    return await openDataKey(envelope, await unseal(key, wrap.wrappedKey, passkeyContext))
+  } catch {
+    throw new Error('Could not open the vault with this passkey. Use your password.')
   }
 }

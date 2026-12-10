@@ -8,6 +8,8 @@ import purchase from '../../deployments/purchase-44005.json' with { type: 'json'
 import { type Activity } from './activity.ts'
 import { History } from './history.ts'
 import { accountContract, bundler, client, explorer, readAccount } from './network.ts'
+import { passkeyAvailable } from './passkey.ts'
+import { Onboarding } from './onboarding.ts'
 import { Vault } from './vault.ts'
 import { approvalsLeft } from './vault-sign.ts'
 
@@ -55,13 +57,34 @@ const readPending = async (address: Address, id: bigint, blockNumber: bigint) =>
   id, ...await client.readContract({ ...accountContract(address), functionName: 'pendingOf', args: [id], blockNumber }),
 })
 
-function openAccount(value: string, focus?: bigint) {
+const onboarding = new Onboarding({
+  open: (address) => openAccount(address),
+  focus: (address, id) => {
+    if (view?.address !== address) return
+    view.focus = id
+    view.focused = false
+    void sync(view)
+  },
+  allowance: async (address, { sessionKey, days, perPaymentCap, dailyCap, shop }) => {
+    const current = view
+    if (current?.address !== address || !current.account) return
+    const now = (await client.getBlock({ blockTag: 'latest' })).timestamp
+    return operate(current, 'Set allowance', encodeFunctionData({
+      abi: brakeAccountAbi, functionName: 'setAllowance',
+      args: [{
+        sessionKey, perPaymentCap, dailyCap, validUntil: Number(now) + days * 86_400, maxBlockedPerDay: 3,
+      }, [shop], []],
+    }), false)
+  },
+}, purchase.account as Address)
+
+function openAccount(value: string, focus?: bigint, save = true) {
   if (!isAddress(value, { strict: false })) {
     text('account-message', 'Enter a valid account address.')
     return
   }
   const address = getAddress(value)
-  localStorage.setItem('qb-account', address)
+  if (save) localStorage.setItem('qb-account', address)
   input('account').value = address
   for (const id of ['account-panel', 'approvals-panel', 'activity-panel', 'technical', 'operation']) show(id, false)
   text('account-message', 'Reading QDay Aevum…')
@@ -196,6 +219,7 @@ function renderAccount(current: View, account: AccountData) {
   el<HTMLMeterElement>('spent-meter').value = allowance.dailyCap ? Number(spent * 100n / allowance.dailyCap) : 0
   text('daily', currency(allowance.dailyCap))
   text('per-payment', currency(allowance.perPaymentCap))
+  onboarding.observe(current.address, allowance.sessionKey)
   text('expires', allowance.validUntil ? date(allowance.validUntil) : 'No expiry set')
   text('pending-count', pendingCount.toString())
   link('account-proof', `${explorer}/address/${current.address}`)
@@ -253,7 +277,10 @@ function renderPending(current: View) {
     const focused = current.focus === entry.id
     const expired = account.now >= BigInt(entry.createdAt) + 604800n
     const article = node('article', '', focused ? 'card focused' : 'card')
-    if (focused) article.id = 'focused-payment'
+    if (focused) {
+      article.id = 'focused-payment'
+      article.tabIndex = -1
+    }
     const heading = node('div', '', 'heading-row')
     const chip = node('span', 'Queued', 'pill')
     chip.dataset.state = 'Queued'
@@ -272,7 +299,7 @@ function renderPending(current: View) {
     decline.disabled = busy || !maySign(account)
     approve.onclick = () => void operate(current, 'Approve payment', encodeFunctionData({
       abi: brakeAccountAbi, functionName: 'approvePending', args: [entry.id, entry.payee, entry.amount],
-    }), false)
+    }), false).then((tx) => { if (tx) void onboarding.approved(current.address, entry.id) })
     decline.onclick = () => void operate(current, 'Decline payment', encodeFunctionData({
       abi: brakeAccountAbi, functionName: 'declinePending', args: [entry.id],
     }), false)
@@ -286,6 +313,7 @@ function renderPending(current: View) {
   if (focusedElement) document.getElementById(focusedElement)?.focus({ preventScroll: true })
   if (current.focus !== undefined && !current.focused && el('focused-payment')) {
     current.focused = true
+    el('focused-payment').focus({ preventScroll: true })
     el('focused-payment').scrollIntoView({ block: 'center' })
   }
 }
@@ -328,6 +356,11 @@ function renderVault() {
   const record = vault.record
   const account = view?.account
   show('vault-form', !vaultError && !vault.unlocked)
+  const hasPasskey = record?.envelope.unlock.passkey?.rpId === location.hostname
+  show('passkey-unlock', !vaultError && !vault.unlocked && hasPasskey && passkeyAvailable())
+  show('passkey-setup', !vaultError && vault.unlocked && !hasPasskey && passkeyAvailable())
+  enable('passkey-unlock', !vaultBusy)
+  enable('passkey-enable', !vaultBusy)
   enable('vault-submit', !vaultBusy)
   text('vault-submit', record ? 'Unlock vault' : 'Create vault key')
   input('password').autocomplete = record ? 'current-password' : 'new-password'
@@ -344,6 +377,9 @@ function renderVault() {
   const guardian = vault.guardian
   show('guardian-row', Boolean(guardian))
   text('guardian-address', guardian?.address ?? '')
+  onboarding.updateVault(record && guardian && vault.frontier !== undefined
+    ? { ownerKeyHash: record.ownerHash, guardian: guardian.address } : undefined, !busy && maySign(account))
+  show('start-over', Boolean(record || localStorage.getItem('qb-account')))
   const matches = record && account && record.ownerHash === account.owner[1]
   text('vault-note', vaultError || (account && !matches
     ? 'Read-only for this account. Its vault key is on another device or held outside this browser.'
@@ -411,6 +447,7 @@ async function vaultAction(action: (mayUnlock: () => boolean) => Promise<string>
     text('vault-message', issue(error, 'Could not access the vault. Try again.'))
   } finally {
     input('password').value = input('confirm-password').value = input('backup-password').value = ''
+    input('passkey-password').value = ''
     show('key-progress', false)
     vaultBusy = false
     scheduleLock()
@@ -484,6 +521,7 @@ async function operate(current: View, label: string, data: Hex, guardianAction: 
     tx = result.transactionHash
     if (!result.success) throw new Error('Aevum recorded the attempt, but the action failed.')
     if (view === current) operationStatus(`${label} · Confirmed.`, true, tx)
+    return tx
   } catch (error) {
     if (view === current) {
       const reason = issue(error, 'Could not complete this action.')
@@ -508,6 +546,7 @@ el('account-form').addEventListener('submit', (event) => {
   }
   const query = new URLSearchParams({ account: getAddress(value) })
   history.replaceState(null, '', `?${query}`)
+  onboarding.leave()
   openAccount(value)
 })
 el('vault-form').addEventListener('submit', (event) => {
@@ -528,6 +567,23 @@ el('vault-form').addEventListener('submit', (event) => {
     return `Vault key created in ${Math.round(elapsed).toLocaleString()} ms. Download an encrypted backup below.`
   })
 })
+el('passkey-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const password = input('passkey-password').value
+  void vaultAction(async (mayUnlock) => {
+    text('vault-message', 'Setting up passkey unlock…')
+    await vault.enablePasskey(password, mayUnlock)
+    el<HTMLDetailsElement>('passkey-setup').open = false
+    return 'Passkey unlock enabled. Your vault password still works.'
+  })
+})
+el('passkey-unlock').onclick = () => {
+  void vaultAction(async (mayUnlock) => {
+    text('vault-message', 'Waiting for your passkey…')
+    await vault.unlockPasskey(mayUnlock)
+    return vault.unlocked ? 'Vault unlocked with passkey.' : 'Vault locked.'
+  })
+}
 el('restore-form').addEventListener('submit', (event) => {
   event.preventDefault()
   const file = input('backup-file').files?.[0]
@@ -553,6 +609,16 @@ el('backup').onclick = async () => {
   } catch (error) {
     text('vault-message', issue(error, 'Could not download the backup'))
   }
+}
+el('start-over').onclick = async () => {
+  if (busy || vaultBusy || !confirm('Start over and erase this browser’s vault and account data? You will lose the vault key unless you have an encrypted backup. The guardian key will also be lost.')) return
+  await vaultAction(async () => {
+    await vault.reset()
+    Onboarding.reset()
+    localStorage.removeItem('qb-account')
+    location.replace(location.pathname)
+    return 'Local account data cleared.'
+  })
 }
 el('lock').onclick = () => { lockVault(); text('vault-message', 'Vault locked.') }
 el('dismiss').onclick = () => show('operation', false)
@@ -587,9 +653,18 @@ void vault.refresh().catch(() => {
   vaultError = 'Your browser could not open vault storage. Account activity is still available.'
 }).finally(() => {
   renderVault()
-  const address = params.get('account') ?? localStorage.getItem('qb-account') ?? purchase.account
-  input('account').value = address
-  openAccount(address, focusId)
+  const explicit = params.get('account')
+  const saved = localStorage.getItem('qb-account')
+  if (explicit) {
+    openAccount(explicit, focusId, params.get('demo') !== '1')
+  } else if (saved) {
+    const resumed = Onboarding.resume(saved)
+    if (resumed) void onboarding.start(resumed)
+    openAccount(saved, focusId)
+  } else {
+    text('account-message', '')
+    void onboarding.start()
+  }
 })
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/app/service-worker.js', { scope: '/app/' }).catch(() => {})

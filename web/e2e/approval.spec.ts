@@ -1,54 +1,18 @@
 import assert from 'node:assert/strict'
-import { execFile, spawn } from 'node:child_process'
-import { once } from 'node:events'
+import { execFile } from 'node:child_process'
 import { mkdir, readFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
 import { resolve } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { aevum, brakeAccountAbi } from '@quantum-brake/brake-sdk'
 import { expect, test } from '@playwright/test'
 import { createPublicClient, http, type Address, type Hash } from 'viem'
-import { serveFork } from '../scripts/serve-fork.ts'
+import { withFork } from './fork.ts'
 
 const exec = promisify(execFile)
 const sendTimeout = { timeout: 60_000 }
 
 test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smoke', async ({ browser }, info) => {
-  const reserved = createServer().listen(0, '127.0.0.1')
-  await once(reserved, 'listening')
-  const bound = reserved.address()
-  assert.ok(bound && typeof bound !== 'string')
-  reserved.close()
-  await once(reserved, 'close')
-  const rpcUrl = `http://127.0.0.1:${bound.port}`
-  const args = [
-    '--host', '127.0.0.1', '--port', String(bound.port), '--chain-id', String(aevum.id), '--hardfork', 'shanghai',
-    '--fork-url', process.env.FORK_URL ?? aevum.rpcUrls.default.http[0], '--silent',
-  ]
-  if (process.env.FORK_BLOCK) args.push('--fork-block-number', process.env.FORK_BLOCK)
-  const anvil = spawn('anvil', args, { stdio: ['ignore', 'ignore', 'inherit'] })
-  const stop = () => { anvil.kill() }
-  process.once('exit', stop)
-  let spawnError: Error | undefined
-  anvil.on('error', (error) => { spawnError = error })
-
-  let server: Awaited<ReturnType<typeof serveFork>> | undefined
-  try {
-    const probe = createPublicClient({ transport: http(rpcUrl, { timeout: 600, retryCount: 0 }) })
-    for (let attempt = 0; ; attempt++) {
-      if (spawnError) throw spawnError
-      assert.equal(anvil.exitCode, null, 'Anvil exited before the fork was ready')
-      if ((await probe.request({ method: 'web3_clientVersion' }).catch(() => '')).startsWith('anvil/')) break
-      assert.ok(attempt < 60, 'Local anvil fork did not start')
-      await sleep(250)
-    }
-    server = (await serveFork(rpcUrl)).listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const address = server.address()
-    assert.ok(address && typeof address !== 'string')
-    const origin = `http://127.0.0.1:${address.port}`
-
+  await withFork(false, async ({ rpcUrl, origin }) => {
     const phone = await browser.newContext({
       viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     })
@@ -152,14 +116,5 @@ test('phone vault, queue approval and freeze on an Aevum fork, plus desktop smok
     await expect(page.locator('#approval-count')).toHaveText('1,022 of 1,024 approvals left')
     console.log(`Unfreeze after backup restore ${unfreeze}`)
     await phone.close()
-  } finally {
-    server?.closeAllConnections()
-    server?.close()
-    if (anvil.exitCode === null && anvil.signalCode === null && !spawnError) {
-      const closed = once(anvil, 'close')
-      stop()
-      await closed
-    }
-    process.off('exit', stop)
-  }
+  })
 })

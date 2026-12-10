@@ -3,12 +3,12 @@ import {
 } from '@quantum-brake/brake-sdk'
 import { type Address, createPublicClient, getAddress, http, isAddress, type PublicClient } from 'viem'
 
-const tiers = {
-  basic: { amount: 50_000n, item: 'aevum-health/v1/summary', blocks: 1 },
-  full: { amount: 500_000n, item: 'aevum-health/v1/full', blocks: 5 },
-} as const
+import { tiers } from '../server/demo.ts'
+import { json } from '../server/http.ts'
 
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+function isTier(value: string | null): value is keyof typeof tiers {
+  return value !== null && Object.hasOwn(tiers, value)
+}
 
 export function createReportHandler(
   client: Pick<PublicClient, 'getBlock' | 'getBlockNumber' | 'getLogs' | 'getTransactionReceipt' | 'readContract'>,
@@ -20,8 +20,8 @@ export function createReportHandler(
     const params = new URL(request.url).searchParams
     const accountParam = params.get('account')
     const tier = params.get('tier')
-    if (!accountParam || !isAddress(accountParam) || (tier !== 'basic' && tier !== 'full')) {
-      return json({ reason: 'Provide a BrakeAccount address and tier=basic or tier=full' }, 400)
+    if (!accountParam || !isAddress(accountParam) || !isTier(tier)) {
+      return json({ reason: 'Provide a BrakeAccount address and a valid tier' }, 400)
     }
     const { amount, item, blocks } = tiers[tier]
     const order: PaymentQuote = { chainId: aevum.id, account: getAddress(accountParam), token: AEVUM_TUSD8, payee, amount, item }
@@ -59,7 +59,7 @@ export function createReportHandler(
         settlementBlock: payment.blockNumber.toString(),
         blockTime: new Date(Number(settledBlock.timestamp) * 1000).toISOString(),
         transactionsInBlock: settledBlock.transactions.length,
-        ...(tier === 'full' && { blocks: samples.filter((block) => block !== undefined).map((block) => ({
+        ...(blocks > 1 && { blocks: samples.filter((block) => block !== undefined).map((block) => ({
           number: block.number?.toString(), timestamp: Number(block.timestamp), gasUsed: block.gasUsed.toString(),
           transactions: block.transactions.length,
         })) }),

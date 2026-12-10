@@ -83,3 +83,16 @@ summary + form { margin-top: .65rem; }
   .activity-panel, .technical { grid-column: 1 / -1; }
   .activity-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.try-intro { margin-top: 1rem; }
+.try-intro p { margin-block: .35rem .7rem; }
+#start-over { margin-bottom: .8rem; }
+.try-setup, .try-trip { grid-column: 1 / -1; }
+.try-setup h3 { font-size: 1.15rem; margin-block: .8rem .25rem; }
+.try-setup pre { overflow: auto; padding: .65rem; background: var(--paper, #f1f5fa); border-radius: .45rem; font-size: .8rem; }
+.try-setup details { margin-block: .7rem; }
+.account-address { overflow-wrap: anywhere; }
+.proof-list { display: grid; gap: .2rem; margin-block: .6rem; padding-left: 1.05rem; }
+.trip-report { border-top: 1px solid var(--line); margin-top: .45rem; padding-top: .45rem; }
+.trip-report dt { font-weight: 700; }
+.trip-report dd { margin: 0 0 .25rem; }
+.trip-report ul { padding-left: 1.15rem; }

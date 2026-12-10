@@ -54,12 +54,14 @@ export async function submitCall({
   data,
   submitter,
   onSubmitted,
+  receiptTimeout,
 }: {
   client: PublicClient<Transport, Chain>
   account: LaneAccount
   data: Hex
   submitter: Submitter
   onSubmitted?: (hash: Hash) => void
+  receiptTimeout?: number
 }): Promise<SubmittedUserOperation> {
   const userOperation =
     submitter.mode === 'bundler'
@@ -70,7 +72,7 @@ export async function submitCall({
 
   const transactionHash =
     submitter.mode === 'bundler'
-      ? await sendThroughBundler(submitter.bundler, userOperation, hash, onSubmitted)
+      ? await sendThroughBundler(submitter.bundler, userOperation, hash, onSubmitted, receiptTimeout)
       : await writeContract(submitter.relayer, {
           abi: entryPoint07Abi,
           address: entryPoint07Address,
@@ -78,7 +80,7 @@ export async function submitCall({
           args: [[toPackedUserOperation(userOperation)], submitter.relayer.account.address],
         })
   if (submitter.mode === 'self') onSubmitted?.(transactionHash)
-  const receipt = await waitForTransactionReceipt(client, { hash: transactionHash })
+  const receipt = await waitForTransactionReceipt(client, { hash: transactionHash, timeout: receiptTimeout })
   if (receipt.status !== 'success') throw new Error(`handleOps transaction ${transactionHash} reverted`)
 
   const event = parseEventLogs({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', logs: receipt.logs }).find(
@@ -141,6 +143,7 @@ export async function submitPay({
   amount: bigint
   ref: Hash
   submitter: Submitter
+  receiptTimeout?: number
 }): Promise<SubmittedUserOperation & { payment: Payment | undefined }> {
   const data = encodeFunctionData({ abi: brakeAccountAbi, functionName: 'pay', args: [payee, amount, ref] })
   const submitted = await submitCall({ ...submission, data })
@@ -193,11 +196,12 @@ async function prepareForSelf(
 
 async function sendThroughBundler(
   bundler: BundlerClient, userOperation: UserOperation<'0.7'>, hash: Hash, onSubmitted?: (hash: Hash) => void,
+  timeout?: number,
 ) {
   const sent = await bundler.sendUserOperation({ ...userOperation, entryPointAddress: entryPoint07Address })
   if (sent !== hash) throw new Error(`the bundler returned userOpHash ${sent}, expected ${hash}`)
   onSubmitted?.(hash)
-  const { receipt } = await bundler.waitForUserOperationReceipt({ hash })
+  const { receipt } = await bundler.waitForUserOperationReceipt({ hash, timeout })
   return receipt.transactionHash
 }
 

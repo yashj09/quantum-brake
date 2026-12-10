@@ -1,9 +1,18 @@
+import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { aevum, userOpHash } from '@quantum-brake/brake-sdk'
-import { numberToHex, parseEventLogs, type Hash } from 'viem'
+import { aevum, AEVUM_TUSD8, userOpHash } from '@quantum-brake/brake-sdk'
+import { createTestClient, createWalletClient, numberToHex, parseEther, parseEventLogs, type Hash } from 'viem'
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { entryPoint07Abi, entryPoint07Address, toPackedUserOperation, type UserOperation } from 'viem/account-abstraction'
+import { mintOnFork } from '../../packages/brake-sdk/scripts/fork-fixture.ts'
+import { agentOnChain, createAgentHandler } from '../api/agent.ts'
+import { configuration } from '../api/config.ts'
+import { createReportHandler } from '../api/report.ts'
+import { createSponsorHandler, sponsorOnChain } from '../api/sponsor.ts'
 import { createRelayHandler } from '../api/relay.ts'
+import { demoConfig } from '../server/demo.ts'
+import { json } from '../server/http.ts'
 import { localFork } from './local-fork.ts'
 import { serveApi } from './serve-api.ts'
 
@@ -15,8 +24,8 @@ const assets = new Set(['/app/', '/styles.css', '/favicon.svg', '/app/wallet.css
   '/app/service-worker.js', '/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png',
   '/', '/receipt.js'])
 
-export async function serveFork(rpcUrl: string) {
-  const { client, wallet, relayer } = await localFork(rpcUrl)
+export async function serveFork(rpcUrl: string, enableDemo = false) {
+  const { client, wallet, relayer, transport } = await localFork(rpcUrl)
   const transactions = new Map<Hash, Hash>()
   const localBundler = 'http://localhost/fixture-bundler'
   // Bundler-shaped adapter for the browser. Estimation is local and writes use EntryPoint.handleOps on the fork. The production relay uses its configured upstream instead.
@@ -83,7 +92,33 @@ export async function serveFork(rpcUrl: string) {
     }
   })
 
+  const { merchant } = demoConfig()
+  const demo = enableDemo ? await (async () => {
+    const fork = createTestClient({ mode: 'anvil', chain: aevum, transport })
+    const sponsorSigner = privateKeyToAccount(generatePrivateKey())
+    const agentRelayer = privateKeyToAccount(generatePrivateKey())
+    await fork.setBalance({ address: sponsorSigner.address, value: parseEther('1') })
+    await fork.setBalance({ address: agentRelayer.address, value: parseEther('1') })
+    await mintOnFork({ rpcUrl, token: AEVUM_TUSD8, to: sponsorSigner.address, amount: 1_000_000n })
+    return {
+      config: (request: Request) => configuration(request, {
+        merchant: sponsorSigner.address, sponsorConfigured: true, agentConfigured: true,
+      }),
+      sponsor: createSponsorHandler(sponsorOnChain(rpcUrl, sponsorSigner)),
+      agent: createAgentHandler(agentOnChain(client, {
+        mode: 'self', relayer: createWalletClient({ chain: aevum, account: agentRelayer, transport }),
+      }), randomBytes(32).toString('hex'), sponsorSigner.address),
+      report: createReportHandler(client, sponsorSigner.address),
+    }
+  })() : {
+    config: (request: Request) => configuration(request, { sponsorConfigured: false, agentConfigured: false }),
+    sponsor: async () => json({ reason: 'Demo sponsorship is disabled on this fork.' }, 503),
+    agent: async () => json({ reason: 'Demo agent is disabled on this fork.' }, 503),
+    report: merchant ? createReportHandler(client, merchant)
+      : async () => json({ reason: 'Configure the merchant address.' }, 503),
+  }
   return serveApi({
+    ...demo,
     relay,
     // A fork's new blocks are private to anvil. Its activity comes from the local RPC.
     logs: async () => Response.json({ items: [], next_page_params: null }),
@@ -97,7 +132,7 @@ export async function serveFork(rpcUrl: string) {
 }
 
 if (import.meta.main) {
-  const server = await serveFork(process.env.RPC_URL ?? 'http://127.0.0.1:8545')
+  const server = await serveFork(process.env.RPC_URL ?? 'http://127.0.0.1:8545', process.env.FORK_DEMO === '1')
   const port = Number(process.env.PORT ?? 3000)
   server.listen(port, '127.0.0.1', () => console.log(`Fork app listening at http://127.0.0.1:${port}/app/`))
 }

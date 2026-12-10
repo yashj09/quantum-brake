@@ -23,15 +23,22 @@
       <h1>Agent approvals</h1>
       <p>Review spending and approve payments with your vault key.</p>
     </header>
+    <section class="panel try-intro" id="try-intro" hidden aria-labelledby="try-title">
+      <h2 id="try-title">Try it</h2>
+      <p>Create a vault key below to try post-quantum approvals with a funded test account.</p>
+      <p id="try-availability" class="muted message" role="status"></p>
+      <a class="text-link" id="read-only-demo">Explore the read-only demo ↗</a>
+    </section>
     <form id="account-form">
       <label for="account">Account address</label>
       <div class="account-controls">
         <input id="account" name="account" required pattern="0[xX][0-9a-fA-F]{40}"
           autocapitalize="off" autocomplete="off" spellcheck="false">
-        <button class="button" type="submit">Load account</button>
+        <button class="button" id="account-load" type="submit">Load account</button>
       </div>
     </form>
     <p class="muted message" id="account-message" role="status">Reading QDay Aevum…</p>
+    <button class="secondary" id="start-over" type="button" hidden>Start over</button>
     <noscript><p>Enable JavaScript to view account activity and approve payments.</p></noscript>
 
     <div class="wallet-grid">
@@ -70,6 +77,16 @@
           </label>
           <button id="vault-submit" class="button" type="submit"></button>
         </form>
+        <button class="secondary" id="passkey-unlock" type="button" hidden>Unlock with Face ID / fingerprint</button>
+        <details id="passkey-setup" hidden>
+          <summary>Set up passkey unlock</summary>
+          <form id="passkey-form">
+            <p class="message">Use Face ID, a fingerprint, or your device’s screen lock. Your password still works.</p>
+            <label for="passkey-password">Confirm your vault password</label>
+            <input id="passkey-password" type="password" autocomplete="current-password" required>
+            <button class="button" id="passkey-enable" type="submit">Enable passkey unlock</button>
+          </form>
+        </details>
         <progress id="key-progress" aria-label="Vault key generation" max="1024" value="0" hidden></progress>
         <p id="vault-message" class="muted message" role="status"></p>
         <div class="actions">
@@ -103,6 +120,73 @@
             <button class="secondary" id="unfreeze" type="button" hidden>Unfreeze</button>
           </div>
         </div>
+      </section>
+
+      <section class="panel try-setup" id="try-setup" hidden aria-labelledby="try-setup-title">
+        <h2 id="try-setup-title">Set up your demo account</h2>
+        <div id="try-create" hidden>
+          <p class="message">Your funded test account comes with 0.06 tUSD8 and gas for the shopping trip.</p>
+          <button class="button" id="try-sponsor" type="button">Create my account</button>
+        </div>
+        <div id="try-account" hidden>
+          <p class="message">Your account is ready.</p>
+          <a class="text-link account-address" id="try-address"></a>
+          <ul id="try-proof" class="proof-list"></ul>
+        </div>
+        <div id="try-connect" hidden>
+          <h3>Connect an agent</h3>
+          <p class="message">The scripted demo agent makes three sample payments. A real agent uses the same account through the MCP server.</p>
+          <div class="actions">
+            <button class="secondary" id="try-hosted" type="button">Demo agent (hosted)</button>
+            <button class="secondary" id="try-own" type="button">My own agent (MCP)</button>
+          </div>
+          <div id="try-mcp" hidden>
+            <p class="message">Your session key is shown once. Keep it private. Copy these values into a private <code>mcp.env</code> outside the repository.</p>
+            <label for="try-env">mcp.env</label>
+            <textarea id="try-env" readonly rows="4" spellcheck="false" autocomplete="off"></textarea>
+            <button class="secondary" id="try-copy" type="button">Copy mcp.env</button>
+            <details>
+              <summary>MCP configuration</summary>
+              <p class="message">Run <code>pnpm install</code> in the Quantum Brake repo. Replace the paths below and add the block to Claude Code’s <code>.mcp.json</code> or Claude Desktop’s configuration.</p>
+              <pre>{
+  "mcpServers": {
+    "quantum-brake": {
+      "command": "/absolute/path/to/node",
+      "args": [
+        "--env-file=/absolute/path/to/mcp.env",
+        "/absolute/path/to/quantum-brake/packages/brake-mcp/src/index.ts"
+      ]
+    }
+  }
+}</pre>
+            </details>
+            <button class="button" id="try-mcp-confirm" type="button">I saved my session key</button>
+          </div>
+        </div>
+        <form id="try-allowance" hidden>
+          <h3>Set the allowance</h3>
+          <p id="try-choice" class="message"></p>
+          <p class="message">The suggested limits let the agent buy the 0.01 tUSD8 report and ask you to approve the 0.05 tUSD8 report. Four blocked attempts in a day freeze spending.</p>
+          <label for="try-payment-cap">Per-payment limit (tUSD8)</label>
+          <input id="try-payment-cap" inputmode="decimal" value="0.02" required>
+          <label for="try-daily-cap">Daily limit (tUSD8)</label>
+          <input id="try-daily-cap" inputmode="decimal" value="0.20" required>
+          <label for="try-expiry">Expires in (days)</label>
+          <input id="try-expiry" type="number" min="1" max="365" step="1" value="7" required>
+          <label for="try-shop">Demo shop address</label>
+          <input id="try-shop" autocapitalize="off" autocomplete="off" spellcheck="false" required>
+          <button class="button" id="try-set" type="submit">Set allowance with vault key</button>
+        </form>
+        <p id="try-message" class="muted message" role="status"></p>
+        <a id="try-fallback" class="text-link" hidden>Explore the read-only demo ↗</a>
+      </section>
+
+      <section class="panel try-trip" id="try-trip" hidden aria-labelledby="trip-title">
+        <h2 id="trip-title">Shopping trip</h2>
+        <p class="message">Follow the scripted demo agent as it tries three payments.</p>
+        <button class="button" id="try-run" type="button">Run a shopping trip</button>
+        <p id="trip-message" class="muted message" role="status"></p>
+        <ol id="trip-results" class="cards activity-list"></ol>
       </section>
 
       <section class="panel activity-panel" id="activity-panel" hidden aria-labelledby="activity-title">

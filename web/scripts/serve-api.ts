@@ -5,18 +5,24 @@ import { pipeline } from 'node:stream/promises'
 import { GET } from '../api/report.ts'
 import { GET as history } from '../api/history.ts'
 import { POST } from '../api/relay.ts'
+import { GET as configuration } from '../api/config.ts'
+import { POST as sponsorAccount } from '../api/sponsor.ts'
+import { GET as demoAgent } from '../api/agent.ts'
 
-export function serveApi({ report = GET, relay = POST, logs = history, staticFiles }: {
+export function serveApi({ report = GET, relay = POST, logs = history, config = configuration, sponsor = sponsorAccount, agent = demoAgent, staticFiles }: {
   report?: typeof GET; relay?: typeof POST; logs?: typeof history;
+  config?: typeof configuration; sponsor?: typeof sponsorAccount; agent?: typeof demoAgent;
   staticFiles?: (url: URL, response: import('node:http').ServerResponse) => Promise<void>
 } = {}) {
+  const handlers = new Map([
+    ['/api/report', report], ['/api/relay', relay], ['/api/history', logs],
+    ['/api/config', config], ['/api/sponsor', sponsor], ['/api/agent', agent],
+  ])
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1')
       const method = request.method ?? 'GET'
-      const handler = url.pathname.replace(/\/$/, '') === '/api/report' ? report
-        : url.pathname.replace(/\/$/, '') === '/api/relay' ? relay
-        : url.pathname.replace(/\/$/, '') === '/api/history' ? logs : undefined
+      const handler = handlers.get(url.pathname.replace(/\/$/, ''))
       if (!handler) {
         if (method === 'GET' && staticFiles) await staticFiles(url, response)
         else response.writeHead(404).end()
