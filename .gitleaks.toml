@@ -2,7 +2,7 @@
 useDefault = true
 
 [[allowlists]]
-description = "Public Aevum tUSD8 contract address in the deployment record"
+description = "Public Aevum tUSD8 contract address in the deployment record and the merchant guide's live 402 quote"
 condition = "AND"
-paths = ['''^deployments/44005\.json$''']
+paths = ['''^deployments/44005\.json$''', '''^web/merchants/index\.html$''']
 regexes = ['''^0x456569838f1d43009A91ebA4263147Afd7233483$''']

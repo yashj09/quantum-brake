@@ -2,6 +2,7 @@ import { cp, rm, writeFile } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { pages } from './pages.ts'
 
 const web = new URL('../', import.meta.url)
 const output = new URL('.vercel/output/', web)
@@ -51,6 +52,7 @@ await writeJson('config.json', {
     { src: '^/((?:[^/]+/)*[^/]+\\.\\w+)/$', headers: { Location: '/$1' }, status: 308 },
     { src: '^/$', dest: '/index.html' },
     { src: '^/app/$', dest: '/app/index.html' },
+    ...pages.map((page) => ({ src: `^/${page}/$`, dest: `/${page}/index.html` })),
     { src: `^/api/(${functions.join('|')})/$`, dest: '/api/$1' },
     { handle: 'filesystem' },
   ],

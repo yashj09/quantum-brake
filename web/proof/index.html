@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Quantum Brake's contracts and real receipts on QDay's Aevum testnet: paid, blocked, held, approved and frozen, with explorer links, gas measurements and honest limits.">
+  <meta name="theme-color" content="#f9f7ef">
+  <title>On-chain proof | Quantum Brake</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@700&family=Instrument+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../copy.js" defer></script>
+</head>
+<body class="doc-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header frame">
+    <a class="brand" href="/" aria-label="Quantum Brake home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15"/><rect x="10.5" y="9" width="4" height="14" rx="1.5"/><rect x="17.5" y="9" width="4" height="14" rx="1.5"/></svg>
+      <span>Quantum Brake</span>
+    </a>
+    <nav aria-label="Main"><a class="nav-extra" href="/agents/">For agents</a><a class="nav-extra" href="/merchants/">For shops</a><a class="nav-extra" href="/proof/" aria-current="page">On-chain proof</a><a href="/app/">Approval app</a></nav>
+  </header>
+  <main id="main">
+    <section class="doc-hero frame" aria-labelledby="page-title">
+      <h1 id="page-title">On-chain proof</h1>
+      <p class="lead">Everything on this page happened on QDay’s Aevum testnet, chain 44005. Open any line on the explorer to check it yourself.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="/app/">Try it: approve a payment</a>
+      </div>
+    </section>
+
+    <div class="doc frame">
+      <section class="doc-section" aria-labelledby="demo-title">
+        <h2 id="demo-title">The finished demo</h2>
+        <p>The account behind <a href="/app/?account=0x8AFDd0CCFDC4bC4a19500e316Aad3c1d065CC087&amp;demo=1">See a finished demo</a>, run with the app’s default limits: 0.02 tUSD8 a payment and 0.20 a day.</p>
+        <ol class="ledger-rows">
+          <li><span class="stamp">Limit set</span><span>The owner’s approval set the limits and the shop list.<span class="row-meta">Block 5,351,323</span></span><a href="https://explorer-test.qday.info/tx/0x53ccffbe29d3452bd7a8ac920cfcaa0eec2ce405284aa5306fbb3f38afdbb9dc"><span class="visually-hidden">Limit set, transaction </span>0x53cc…b9dc</a></li>
+          <li><span class="stamp stamp-paid">Paid</span><span>Basic report, 0.01 tUSD8, paid by the agent on its own.<span class="row-meta">Block 5,351,331</span></span><a href="https://explorer-test.qday.info/tx/0x390ef86f1afc2f32a0334628c4c3bb0e37d2869d95e8c916fcd98955c2b998c0"><span class="visually-hidden">Paid, transaction </span>0x390e…98c0</a></li>
+          <li><span class="stamp stamp-blocked">Blocked</span><span>0.01 tUSD8 to an address not on the list. No money moved.<span class="row-meta">Block 5,351,353</span></span><a href="https://explorer-test.qday.info/tx/0x9b1ed7db86d4b743b8ade80a2a7e230117fa4e8280e0600231998c081fc20152"><span class="visually-hidden">Blocked, transaction </span>0x9b1e…0152</a></li>
+          <li><span class="stamp stamp-held">Held for you</span><span>Full report, 0.05 tUSD8, over the 0.02 limit.<span class="row-meta">Block 5,351,364</span></span><a href="https://explorer-test.qday.info/tx/0x2c375b6389e91af8d8a69b0c17dec9da0241a115d86a0d090aa07c47d99a27b3"><span class="visually-hidden">Held, transaction </span>0x2c37…27b3</a></li>
+          <li><span class="stamp">Approved</span><span>The owner’s post-quantum approval paid the held 0.05.<span class="row-meta">Block 5,351,381</span></span><a href="https://explorer-test.qday.info/tx/0x3c34ac1ba4d65059d49af65f080c147e2725497b727d315c848c4dd863a312e1"><span class="visually-hidden">Approved, transaction </span>0x3c34…12e1</a></li>
+          <li><span class="stamp stamp-frozen">Frozen</span><span>The guardian key froze all agent payments.<span class="row-meta">Block 5,351,388</span></span><a href="https://explorer-test.qday.info/tx/0x9b2e0f5fafc0d208be9629e22a09e71723fae880172619fda3eb4fd0d5f999cf"><span class="visually-hidden">Frozen, transaction </span>0x9b2e…99cf</a></li>
+        </ol>
+      </section>
+
+      <section class="doc-section" aria-labelledby="bundler-title">
+        <h2 id="bundler-title">The recorded purchase</h2>
+        <p>An earlier run sent through QDay’s own bundler, at the reference shop’s regular prices of 0.05 and 0.50 tUSD8. Account <a href="https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f"><code>0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f</code></a>.</p>
+        <ol class="ledger-rows">
+          <li><span class="stamp">Created</span><span>The account was created.<span class="row-meta">Block 5,297,072</span></span><a href="https://explorer-test.qday.info/tx/0x5c9999deac222c2d2a62f4edc5a6bdf2b6daec0ca96d405b0a8fcff1ef5ceede"><span class="visually-hidden">Created, transaction </span>0x5c99…eede</a></li>
+          <li><span class="stamp">Limit set</span><span>The owner’s approval set the limits.<span class="row-meta">Block 5,297,128</span></span><a href="https://explorer-test.qday.info/tx/0xb315afe9ccab11ffabe51caeaaa8feba374fdaad4eb11f45856fadef90e659c9"><span class="visually-hidden">Limit set, transaction </span>0xb315…59c9</a></li>
+          <li><span class="stamp stamp-paid">Paid</span><span>Basic report, 0.05 tUSD8.<span class="row-meta">Block 5,297,137</span></span><a href="https://explorer-test.qday.info/tx/0xa705473bca8dc42a27233c05f5febe4b4e320ce82e86df17d5b74bb14321c4e9"><span class="visually-hidden">Paid, transaction </span>0xa705…c4e9</a></li>
+          <li><span class="stamp stamp-blocked">Blocked</span><span>0.05 tUSD8 to an address not on the list. No money moved.<span class="row-meta">Block 5,297,148</span></span><a href="https://explorer-test.qday.info/tx/0x05df19906e88fa8cfc5eea6454c6517d5d7b73e6c18c3d5135a7a5092babd0ce"><span class="visually-hidden">Blocked, transaction </span>0x05df…d0ce</a></li>
+          <li><span class="stamp stamp-held">Held for you</span><span>Full report, 0.50 tUSD8, waiting for the owner.<span class="row-meta">Block 5,297,161</span></span><a href="https://explorer-test.qday.info/tx/0x619d7e81db014e29952a9f4dc1c0f225f3bcafd0951e2ef8b16331a202080f5a"><span class="visually-hidden">Held, transaction </span>0x619d…0f5a</a></li>
+          <li><span class="stamp">Approved</span><span>The owner’s post-quantum approval paid the held 0.50.<span class="row-meta">Block 5,297,179</span></span><a href="https://explorer-test.qday.info/tx/0x9e355bcea66baef8f58230840b342c2ae9c1979c9e629d520e6854974dc1dca8"><span class="visually-hidden">Approved, transaction </span>0x9e35…dca8</a></li>
+        </ol>
+      </section>
+
+      <section class="doc-section" aria-labelledby="contracts-title">
+        <h2 id="contracts-title">The contracts</h2>
+        <dl class="facts">
+          <div><dt>LmsVerifier, checks the owner’s post-quantum signature</dt><dd><a href="https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd">0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd</a></dd></div>
+          <div><dt>BrakeAccountFactory, creates each account</dt><dd><a href="https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13">0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13</a></dd></div>
+          <div><dt>EntryPoint v0.7, the standard smart-account entry point</dt><dd><a href="https://explorer-test.qday.info/address/0x0000000071727De22E5E9d8BAf0edAc6f37da032">0x0000000071727De22E5E9d8BAf0edAc6f37da032</a></dd></div>
+          <div><dt>tUSD8, the test dollar token</dt><dd><a href="https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483">0x456569838f1d43009A91ebA4263147Afd7233483</a></dd></div>
+        </dl>
+        <h3>Verified on the explorer</h3>
+        <p>The explorer shows verified source code for the <a href="https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract">LmsVerifier</a>, the <a href="https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract">BrakeAccountFactory</a> and the <a href="https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract">recorded purchase account</a>. A separate check rebuilds the contracts locally and compares them byte for byte with the code on-chain: 1,464 bytes for the verifier, 14,872 for the factory and 12,963 for the account, all matching.</p>
+      </section>
+
+      <section class="doc-section" id="gas" aria-labelledby="gas-title">
+        <h2 id="gas-title">Gas</h2>
+        <p>Checking one post-quantum approval costs 166,694 gas at the median. The full costs of each kind of payment:</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Gas measurements">
+          <table>
+            <thead><tr><th scope="col">Measurement</th><th scope="col" class="num">Gas</th></tr></thead>
+            <tbody>
+              <tr><td>Median approval signature check, 40 test signatures</td><td class="num">166,694</td></tr>
+              <tr><td>Costliest signature found, out of 2<sup>24</sup> tries</td><td class="num">224,828</td></tr>
+              <tr><td>First owner approval setting the limits</td><td class="num">496,563</td></tr>
+              <tr><td>Agent payment, paid: first, then again to the same shop</td><td class="num">251,660 / 200,786</td></tr>
+              <tr><td>Agent payment, held / blocked</td><td class="num">201,515 / 192,416</td></tr>
+              <tr><td>Owner approval of a held payment / guardian freeze</td><td class="num">358,268 / 97,969</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>How it was measured</h3>
+        <ul>
+          <li>Foundry tests: forge 1.8.7, solc 0.8.28, optimizer on at 200 runs, Shanghai rules, as Aevum runs them.</li>
+          <li>The signature figures are the gas used inside the verifier call alone.</li>
+          <li>The payment figures are whole transactions through a real EntryPoint, after refunds, paying a test token, recorded from Foundry runs on 26 November 2026.</li>
+          <li>Cross-check on live Aevum, read-only: the costliest signature used 227,444 gas, which is 224,828 plus 2,600 to reach the contract and 16 for the probe. Aevum charges what Foundry measures.</li>
+        </ul>
+        <div class="code">
+          <div class="code-head"><span class="code-label">Rerun from the repository root</span><button class="copy" type="button" hidden><span class="copy-text">Copy</span><span class="visually-hidden"> the gas commands</span></button></div>
+          <pre tabindex="0" aria-label="Gas commands"><code>(cd contracts &amp;&amp; forge test --mt test_verifyGasStaysWithinTheSpikeABudget -vv)
+bash scripts/aevum-verify-gas.sh</code></pre>
+        </div>
+      </section>
+
+      <section class="doc-section" aria-labelledby="limits-title">
+        <h2 id="limits-title">Honest limits</h2>
+        <ul>
+          <li>Only your approvals are post-quantum. The agent’s key and the guardian key are ordinary keys; the limits, the shop list and the end date bound what they can do.</li>
+          <li>A stolen agent key can still pay shops you approved, inside the limits, until the key expires or you freeze it.</li>
+          <li>The guardian key can freeze spending, and can sweep funds only to the fixed safe address chosen at setup.</li>
+          <li>The vault key lives in your browser. NIST SP 800-208 asks for hardware modules for this kind of key, and a browser is not one.</li>
+          <li>This runs on a testnet with a test token. No real money moves.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="frame">
+      <section class="doc-end" aria-labelledby="end-title">
+        <h2 id="end-title">Try it</h2>
+        <p>Make your own receipts: create an account, send the demo agent shopping and approve the held payment.</p>
+        <a class="button button-primary" href="/app/">Try it: approve a payment</a>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer frame">
+    <p class="mast">Quantum Brake</p>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/agents/">Connect your agent</a>
+      <a href="/merchants/">Accept agent payments</a>
+      <a href="/proof/">On-chain proof</a>
+      <a href="/proof/#gas">Gas measurements</a>
+      <a href="/app/">Approval app</a>
+      <span>QDay Aevum Builder Challenge</span>
+    </nav>
+  </footer>
+</body>
+</html>

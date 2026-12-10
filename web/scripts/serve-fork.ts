@@ -14,6 +14,7 @@ import { createRelayHandler } from '../api/relay.ts'
 import { demoConfig } from '../server/demo.ts'
 import { json } from '../server/http.ts'
 import { localFork } from './local-fork.ts'
+import { pages } from './pages.ts'
 import { serveApi } from './serve-api.ts'
 
 const mime = new Map([
@@ -22,7 +23,7 @@ const mime = new Map([
 ])
 const assets = new Set(['/app/', '/styles.css', '/favicon.svg', '/app/wallet.css', '/app/wallet.js', '/app/key-worker.js',
   '/app/service-worker.js', '/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png',
-  '/', '/receipt.js', '/media/approval.webp', '/media/activity.webp'])
+  '/', '/receipt.js', '/copy.js', '/media/approval.webp', '/media/activity.webp', ...pages.map((page) => `/${page}/`)])
 
 export async function serveFork(rpcUrl: string, enableDemo = false, { lagSponsorReads = false } = {}) {
   const { client, wallet, relayer, transport } = await localFork(rpcUrl)

@@ -1,4 +1,4 @@
-/* Hallmark · shape: Product walk (receipts, the phone, the parts, the record) · genre: modern-minimal · theme: Dose (by request) · redesign: full · job: try
+/* Hallmark · shape: Product walk (receipts, the problem, three steps, the phone, the parts, the record) · genre: modern-minimal · theme: Dose (by request) · redesign: full · job: try
  * hero: Stage · nav: wordmark left, two links right, no button · footer: a mast, the wordmark over the repository links · imagery: the product (fork-harness screenshots) · signature: three payment receipts stacked on a plastic tray, tilting to the pointer · dose: white
  * axes: light/grotesk-sans/chromatic-green · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V3 · weakest: V, Dose's bands are close to its own picture; the bands carry real phone captures and the receipts carry the product's real demo amounts */
@@ -7,6 +7,11 @@
 /* Hallmark · dismissed F4 · the third filled recipe is the pressed state of the outcome keys, not a second primary */
 /* Hallmark · dismissed 58 · the proof section counts four receipt labels and the gas figure, each a short line with its own link */
 /* Hallmark · dropped #receipt-preview link · the old Preview outcomes action scrolled to the card beside it; the hero now links to the app and the finished demo */
+/* Hallmark · waive 72 · div.code on the agents and merchants guides runs past its box at 1440 · configs, curl lines and JSON scroll sideways inside their own box by request so the page never scrolls at 390px */
+/* Hallmark · waive 59 · the guide pages step 80px from their title to the first section · the agents, merchants and proof guides are reference reading with a tighter rhythm than the landing walk */
+/* Hallmark · waive 78 · guide section heads render at 31px under a 60px page title · the guides number their steps as headings, and landing-size heads would break each step from its code block */
+/* Hallmark · waive 49b · contract address links on the proof guide and the landing proof link wrap at 320px · the whole address stays visible and copyable instead of being cut */
+/* State colours: brick (--color-danger*) and amber (--color-warn*) join the pharmacy green only to mean Blocked and Held, a deliberate, user-requested exception so the three receipt outcomes differ at a glance. */
 /* Hallmark · waive 47c · moulded plastic tray and paper receipts carry the three real outcomes · Dose names plastic trays and pharmacy labels as its material, and the receipts show the product's real demo amounts */
 
 :root {
@@ -26,6 +31,8 @@
   --color-accent: oklch(50% 0.13 160); --color-accent-deep: oklch(42% 0.11 162); --color-accent-soft: oklch(88% 0.08 160); --color-accent-ink: oklch(99% 0.006 160);
   --color-focus: oklch(45% 0.14 160);
   --color-grey: oklch(52% 0.012 165); --color-grey-soft: oklch(91% 0.008 120);
+  --color-danger: oklch(48% 0.12 32); --color-danger-soft: oklch(90% 0.045 35); --color-danger-tray: oklch(86% 0.06 32);
+  --color-warn: oklch(49% 0.1 62); --color-warn-soft: oklch(92% 0.07 85); --color-warn-tray: oklch(88% 0.09 80);
   --color-label: oklch(99.2% 0.006 88);
   --p-mon: oklch(85% 0.052 22); --p-tue: oklch(87.5% 0.058 64); --p-wed: oklch(91.5% 0.064 98); --p-thu: oklch(86.5% 0.075 160);
   --p-fri: oklch(87% 0.048 210); --p-sat: oklch(84% 0.045 270); --p-sun: oklch(84% 0.048 322);
@@ -140,25 +147,40 @@ button, input, select, textarea { font: inherit; }
 .hero-copy h1 { max-width: 12ch; }
 .hero-copy .lead { max-width: 32ch; color: var(--color-ink-2); font-size: var(--text-lead); line-height: 1.45; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); padding-top: var(--space-xs); }
+.hero-note { max-width: 40ch; color: var(--color-muted); font-size: var(--text-sm); }
 
-/* The receipt stack: the signature */
-.stack { position: relative; display: grid; gap: var(--space-lg); justify-items: center; min-width: 0; }
+/* The receipt stack: the signature. Each outcome brings its own tray tint, stamp and receipt shape. */
+.stack {
+  --t: var(--p-thu); --state: var(--color-accent-deep); --state-soft: var(--color-accent-soft);
+  position: relative; display: grid; gap: var(--space-lg); justify-items: center; min-width: 0;
+}
+.stack[data-state="blocked"] { --t: var(--color-danger-tray); --state: var(--color-danger); --state-soft: var(--color-danger-soft); }
+.stack[data-state="approval"] { --t: var(--color-warn-tray); --state: var(--color-warn); --state-soft: var(--color-warn-soft); }
 .tray {
-  --t: var(--p-thu);
   position: relative; width: min(100%, 520px); padding: var(--space-3xl) var(--space-xl) var(--space-xl);
   border-radius: calc(var(--radius-card) + 8px);
-  background: linear-gradient(color-mix(in oklab, var(--glint) 34%, transparent), transparent 22%), color-mix(in oklab, var(--t) 62%, transparent);
+  background-color: color-mix(in oklab, var(--t) 62%, transparent);
+  background-image: linear-gradient(color-mix(in oklab, var(--glint) 34%, transparent), transparent 22%);
   box-shadow: inset 0 1.5px 0 var(--glint), inset 0 -28px 40px -30px color-mix(in oklab, var(--t) 45%, var(--color-ink)), var(--shadow-lift);
   transform: perspective(1100px) rotateX(var(--rx, 6deg)) rotateY(var(--ry, -10deg));
-  transform-style: preserve-3d; transition: transform var(--dur-long) var(--ease-out);
+  transform-style: preserve-3d;
+  transition: transform var(--dur-long) var(--ease-out), background-color var(--dur-long) var(--ease-out), box-shadow var(--dur-long) var(--ease-out);
 }
 .tray-float { width: 100%; display: grid; justify-items: center; animation: float 7s var(--ease-in-out) infinite alternate; }
 @keyframes float { from { transform: translateY(-5px); } to { transform: translateY(7px); } }
 .tray::after {
   position: absolute; inset: auto 8% -34px; height: 40px; z-index: -1; content: ""; border-radius: 50%;
-  background: color-mix(in oklab, var(--t) 70%, transparent); filter: blur(18px); opacity: 0.7;
+  background-color: color-mix(in oklab, var(--t) 70%, transparent); filter: blur(18px); opacity: 0.7;
+  transition: background-color var(--dur-long) var(--ease-out);
 }
 .receipts { position: relative; display: grid; transform-style: preserve-3d; }
+/* The held receipt rises out of the tray; this is the shadow it leaves in the well. */
+.receipts::after {
+  position: absolute; inset: auto 6% -6px; height: 26px; content: ""; border-radius: 50%;
+  background: color-mix(in oklab, var(--color-ink) 30%, transparent); filter: blur(12px); opacity: 0;
+  transform: translateZ(-40px); transition: opacity var(--dur-long) var(--ease-out);
+}
+.stack[data-state="approval"] .receipts::after { opacity: 1; }
 .receipt {
   grid-area: 1 / 1; position: relative; display: grid; gap: var(--space-xs); padding: var(--space-lg) var(--space-lg) var(--space-xl);
   border-radius: var(--radius-input) var(--radius-input) 0 0; background: var(--color-label) var(--grain); color: var(--color-ink);
@@ -179,24 +201,90 @@ button, input, select, textarea { font: inherit; }
 .receipt-amount { font: 500 var(--text-display-s)/1.05 var(--font-outlier); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .receipt-amount span { font-size: var(--text-md); letter-spacing: 0; }
 .receipt-reason { max-width: 40ch; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.45; }
-.stamp {
-  justify-self: end; display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-sm);
-  border: 2px solid var(--stamp, var(--color-accent)); border-radius: var(--radius-input);
-  outline: 1px solid var(--stamp, var(--color-accent)); outline-offset: 2px;
-  color: var(--stamp, var(--color-accent)); font: 500 var(--text-sm)/1 var(--font-outlier); transform: rotate(-2deg);
+.receipt-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-top: var(--space-sm); border-top: 3px double var(--color-rule); }
+.receipt-settled { color: var(--color-accent-deep); font-size: var(--text-sm); }
+/* Blocked: the receipt is voided, its amount struck and a stamp across the paper. */
+.receipt[data-outcome="blocked"] .receipt-amount s { text-decoration-color: var(--color-danger); text-decoration-thickness: 4px; }
+.receipt[data-outcome="blocked"] .receipt-amount { color: var(--color-muted); }
+.receipt[data-outcome="blocked"][data-depth="0"] { background-color: var(--color-paper); }
+.receipt .stamp-void {
+  justify-self: center; margin-block: var(--space-2xs) var(--space-sm); min-height: 64px; padding: 0 var(--space-lg);
+  background: color-mix(in oklab, var(--color-label) 78%, transparent); border-width: 6px; outline-width: 2px;
+  font: 500 var(--text-2xl)/1 var(--font-outlier); transform: rotate(-8deg);
 }
-.stamp-grey { --stamp: var(--color-grey); }
-.stamp-held { --stamp: var(--color-accent-deep); border-style: dashed; }
+/* Held: the receipt rises out of the tray with the choice drawn beneath it. */
+.receipt[data-outcome="approval"][data-depth="0"] {
+  transform: translate3d(-6px, -26px, 30px) rotate(-2.5deg);
+}
+.receipt[data-outcome="approval"] .stamp { margin-block: var(--space-2xs) var(--space-xs); }
+.receipt-ask { display: flex; gap: var(--space-xs); justify-content: end; padding-top: var(--space-sm); border-top: 1px dashed var(--color-warn); }
+.receipt-ask span {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-md); border-radius: var(--radius-input);
+  font: 500 var(--text-sm)/1 var(--font-body); box-shadow: inset 0 0 0 1px var(--color-edge);
+}
+.receipt-ask .receipt-approve { background: var(--color-ink); color: var(--color-paper); box-shadow: none; }
+
+/* Stamps carry the outcome by shape as well as colour: filled, double, dashed. */
+.stamp {
+  --stamp: var(--color-accent-deep);
+  justify-self: end; display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 36px; padding: 0 var(--space-sm);
+  border: 2px solid var(--stamp); border-radius: var(--radius-input);
+  outline: 1px solid var(--stamp); outline-offset: 2px;
+  color: var(--stamp); font: 500 var(--text-sm)/1 var(--font-outlier); white-space: nowrap; transform: rotate(-2deg);
+}
+.stamp-paid { background: var(--stamp); color: var(--color-accent-ink); }
+.stamp-paid::before { width: 12px; height: 12px; content: ""; background: var(--tick) center / 12px no-repeat; }
+.stamp-blocked { --stamp: var(--color-danger); border-width: 4px; border-style: double; }
+.stamp-held { --stamp: var(--color-warn); border-style: dashed; outline-style: dashed; }
+
+/* Outcome keys: a radio group, each key wearing its outcome's colour. */
 .outcomes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-xs); }
 .outcomes button {
+  --key: var(--color-accent-deep); --key-soft: var(--color-accent-soft);
+  display: inline-flex; align-items: center; gap: var(--space-xs);
   min-height: var(--control-s); padding: 0 var(--space-md); border: 0; border-radius: var(--radius-pill);
   background: color-mix(in oklab, var(--glint) 70%, transparent); color: var(--color-ink); font-size: var(--text-sm); font-weight: 500; cursor: pointer;
   box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-rule);
-  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
+.outcomes button::before { width: 10px; height: 10px; flex: none; content: ""; border-radius: 50%; background: var(--key); }
+.outcomes button[data-outcome="blocked"] { --key: var(--color-danger); --key-soft: var(--color-danger-soft); }
+.outcomes button[data-outcome="approval"] { --key: var(--color-warn); --key-soft: var(--color-warn-soft); }
+.outcomes button[data-outcome="approval"]::before { background: none; box-shadow: inset 0 0 0 2px var(--key); }
 .outcomes button:hover { box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-edge); }
 .outcomes button:active { transform: translateY(2px); }
-.outcomes button[aria-pressed="true"] { background: var(--color-accent-soft); box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-accent-deep); }
+.outcomes button[aria-checked="true"] { background-color: var(--key-soft); box-shadow: inset 0 1px 0 var(--glint), 0 0 0 2px var(--key); }
+
+/* The problem: two access passes side by side */
+.versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
+.pass {
+  display: grid; gap: var(--space-md); align-content: start; padding: var(--space-xl);
+  border-radius: calc(var(--radius-card) + 6px); background: var(--color-label) var(--grain); box-shadow: var(--shadow-card);
+}
+.pass-who { color: var(--color-ink-2); font-weight: 500; }
+.pass-title { font: 700 var(--text-2xl)/1.1 var(--font-display); letter-spacing: -0.02em; }
+.pass-open { background-color: var(--color-paper); box-shadow: inset 0 0 0 1px var(--color-rule); }
+.pass-open .pass-title s { color: var(--color-muted); text-decoration-color: var(--color-danger); text-decoration-thickness: 4px; }
+.pass-open dd { color: var(--color-danger); }
+.pass-limit { box-shadow: 0 0 0 2px var(--color-accent-deep), var(--shadow-card); }
+.pass-limit dd { color: var(--color-accent-deep); }
+.pass-terms { display: grid; margin: 0; border-top: 1px solid var(--color-rule); }
+.pass-terms div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2xs) var(--space-md); padding-block: var(--space-sm); border-bottom: 1px dashed var(--color-rule); }
+.pass-terms dt { color: var(--color-ink-2); }
+.pass-terms dd { margin: 0; font-family: var(--font-outlier); font-size: var(--text-sm); font-weight: 500; }
+
+/* How it works: three numbered steps, each carrying its outcome stamps */
+.how { display: grid; margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--color-ink); }
+.how li {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: var(--space-lg);
+  padding-block: var(--space-lg); border-bottom: 1px solid var(--color-rule);
+}
+.how-number { font: 700 var(--text-3xl)/1 var(--font-display); color: var(--color-accent-deep); }
+.how p { font-size: var(--text-lead); line-height: 1.4; }
+.how-stamps { display: flex; flex-wrap: wrap; gap: var(--space-sm); justify-content: end; }
+.how-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); padding-top: var(--space-xl); }
+.how-more div { display: grid; gap: var(--space-xs); align-content: start; }
+.how-more p { color: var(--color-ink-2); }
 
 /* The phone, by bands */
 .section { padding-block: var(--section-gap-s) 0; }
@@ -253,11 +341,97 @@ main > .section:last-child { padding-bottom: var(--section-gap-s); }
 
 .site-footer { display: grid; gap: var(--space-md); padding-block: var(--space-2xl) var(--space-xl); border-top: 1px solid var(--color-rule); }
 .site-footer .mast { font: 700 var(--text-section)/1 var(--font-display); letter-spacing: var(--tracking-display); }
-.footer-links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-lg); color: var(--color-ink-2); font-size: var(--text-sm); }
+.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); color: var(--color-ink-2); font-size: var(--text-sm); }
 .footer-links a { display: inline-flex; align-items: center; min-height: var(--control-s); }
+
+/* On-site guides: agents, merchants, proof */
+.site-header nav a[aria-current="page"] { text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 2px; }
+.doc-hero { display: grid; gap: var(--space-lg); justify-items: start; padding-block: var(--space-2xl) var(--space-xl); }
+.doc-hero h1 { max-width: 18ch; font-size: var(--text-display-s); }
+.doc-hero .lead { max-width: 52ch; color: var(--color-ink-2); font-size: var(--text-lead); line-height: 1.45; }
+.doc { display: grid; gap: var(--space-3xl); padding-block: var(--space-xl) var(--section-gap-s); }
+.doc-section { display: grid; gap: var(--space-md); align-content: start; min-width: 0; max-width: 860px; }
+.doc-section h2 { font-size: var(--text-2xl); }
+.doc-section h3 { font-size: var(--text-lg); }
+.doc-section > p, .doc-section li { max-width: 68ch; color: var(--color-ink-2); }
+.doc-section code, .doc-section kbd { font-family: var(--font-outlier); font-size: 0.92em; overflow-wrap: anywhere; }
+.doc-section a { font-weight: 500; text-decoration-color: var(--color-accent); }
+.doc-section ul, .doc-section ol { display: grid; gap: var(--space-xs); margin: 0; padding-left: var(--space-lg); }
+.doc-section .doc-steps { counter-reset: step; list-style: none; padding: 0; }
+.doc-steps > li { position: relative; padding-left: var(--space-2xl); counter-increment: step; }
+.doc-steps > li::before {
+  position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 36px; height: 36px; content: counter(step);
+  border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-deep); font: 700 var(--text-md)/1 var(--font-display);
+}
+
+.tools { display: grid; margin: 0; border-top: 2px solid var(--color-ink); }
+.tools div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: var(--gap-columns); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
+.tools dt { font: 500 var(--text-md)/1.4 var(--font-outlier); }
+.tools dd { margin: 0; color: var(--color-ink-2); }
+
+.code { display: grid; min-width: 0; border-radius: var(--radius-card); background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule); }
+.code-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-md); border-bottom: 1px solid var(--color-rule); }
+.code-label { color: var(--color-ink-2); font: 500 var(--text-sm)/1.3 var(--font-outlier); overflow-wrap: anywhere; }
+.code pre {
+  margin: 0; padding: var(--space-md); overflow-x: auto; color: var(--color-ink);
+  font: 400 var(--text-sm)/1.6 var(--font-outlier); tab-size: 2; white-space: pre;
+}
+.code pre:focus-visible { outline-offset: -2px; border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.copy {
+  display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: var(--control-s); min-width: 88px; justify-content: center;
+  padding: 0 var(--space-md); border: 0; border-radius: var(--radius-input);
+  background: linear-gradient(var(--glint), var(--color-label)); color: var(--color-ink); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-edge), 0 2px 0 var(--color-rule);
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.copy:hover { box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-ink-2), 0 2px 0 var(--color-rule); }
+.copy:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--glint), 0 0 0 1px var(--color-edge); }
+.copy[data-copied] { background: var(--color-accent-deep); color: var(--color-accent-ink); box-shadow: 0 0 0 1px var(--color-accent-deep); }
+.copy[data-copied]::before { width: 12px; height: 12px; content: ""; background: var(--tick) center / 12px no-repeat; }
+
+.says { display: grid; gap: var(--space-md); }
+.say { display: grid; gap: var(--space-sm); min-width: 0; }
+.say-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); }
+.say-head .stamp { justify-self: start; }
+.say-head p { color: var(--color-ink-2); }
+
+.table-wrap { min-width: 0; overflow-x: auto; border-top: 2px solid var(--color-ink); }
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table-wrap th, .table-wrap td { padding: var(--space-sm) var(--space-md) var(--space-sm) 0; border-bottom: 1px solid var(--color-rule); text-align: left; vertical-align: baseline; }
+.table-wrap th { color: var(--color-ink-2); font-weight: 500; }
+.table-wrap td.num, .table-wrap th.num { text-align: right; white-space: nowrap; font-family: var(--font-outlier); }
+
+.facts { display: grid; margin: 0; border-top: 2px solid var(--color-ink); }
+.facts div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: var(--gap-columns); padding-block: var(--space-sm); border-bottom: 1px solid var(--color-rule); }
+.facts dt { color: var(--color-ink-2); }
+.facts dd { margin: 0; font-family: var(--font-outlier); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+.doc-section .ledger-rows { display: grid; margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--color-ink); }
+.ledger-rows li {
+  display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; align-items: center; gap: var(--space-md) var(--gap-columns);
+  padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); color: var(--color-ink);
+}
+.ledger-rows .stamp { justify-self: start; }
+.ledger-rows .row-meta { display: block; color: var(--color-muted); font: 400 var(--text-xs)/1.4 var(--font-outlier); }
+.ledger-rows a { font-family: var(--font-outlier); font-size: var(--text-sm); white-space: nowrap; }
+.stamp-frozen { --stamp: var(--color-ink); background: var(--color-ink); color: var(--color-paper); }
+
+.doc-note { padding: var(--space-md) var(--space-lg); border-radius: var(--radius-input); background: var(--color-paper-2); color: var(--color-ink-2); }
+.doc-end {
+  display: grid; gap: var(--space-md); justify-items: start; margin-bottom: var(--section-gap-s); padding: var(--space-2xl) var(--space-xl);
+  border-radius: calc(var(--radius-card) + 10px); background: var(--color-ink); color: var(--color-paper);
+}
+.doc-end p { max-width: 52ch; color: var(--color-accent-soft); }
+.doc-end :focus-visible { outline-color: var(--color-accent-soft); }
 
 @media (max-width: 60rem) {
   :root { --gutter: 24px; --section-gap-s: 80px; }
+  .versus, .how-more { grid-template-columns: minmax(0, 1fr); }
+  .how li { grid-template-columns: 48px minmax(0, 1fr); }
+  .how-stamps { grid-column: 2; justify-content: start; }
+  .tools div, .facts div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+  .ledger-rows li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ledger-rows li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: var(--space-xl); padding-top: var(--space-lg); }
   .section-head, .band, .proof-grid { grid-template-columns: minmax(0, 1fr); }
   .section-head p { justify-self: start; }
@@ -269,7 +443,11 @@ main > .section:last-child { padding-bottom: var(--section-gap-s); }
 @media (max-width: 40rem) {
   :root { --gutter: 16px; --section-gap-s: 64px; --gap-columns: 16px; }
   .site-header nav { gap: var(--space-md); }
-  .site-header nav a:first-child { display: none; }
+  .site-header nav .nav-extra { display: none; }
+  .pass { padding: var(--space-lg); }
+  .doc-end { padding: var(--space-xl) var(--space-lg); }
+  .doc-steps > li { padding-left: var(--space-xl); }
+  .doc-steps > li::before { width: 28px; height: 28px; font-size: var(--text-sm); }
   .hero-actions { display: grid; width: 100%; }
   .hero-actions .button { width: 100%; }
   .tray { padding: var(--space-2xl) var(--space-md) var(--space-md); }
