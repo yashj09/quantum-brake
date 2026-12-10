@@ -28,3 +28,6 @@ deployments/fork/
 # python
 .venv/
 __pycache__/
+
+# Browser rehearsal output
+web/test-results/

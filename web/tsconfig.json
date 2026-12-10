@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["api", "test", "scripts"]
+  "include": ["api", "test", "scripts", "app", "e2e"]
 }

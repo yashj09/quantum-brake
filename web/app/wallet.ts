@@ -1,0 +1,596 @@
+import {
+  aevum, brakeAccountAbi, submitCall, submitOwnerCall, toGuardianAccount, toOwnerAccount,
+} from '@quantum-brake/brake-sdk'
+import { BaseError, encodeFunctionData, getAddress, isAddress, isAddressEqual, formatUnits,
+  type Address, type Hash, type Hex } from 'viem'
+import deployment from '../../deployments/44005.json' with { type: 'json' }
+import purchase from '../../deployments/purchase-44005.json' with { type: 'json' }
+import { type Activity } from './activity.ts'
+import { History } from './history.ts'
+import { accountContract, bundler, client, explorer, readAccount } from './network.ts'
+import { Vault } from './vault.ts'
+import { approvalsLeft } from './vault-sign.ts'
+
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const text = (id: string, value: string) => { el(id).textContent = value }
+const show = (id: string, visible = true) => { el(id).hidden = !visible }
+const enable = (id: string, enabled = true) => { el<HTMLButtonElement>(id).disabled = !enabled }
+const input = (id: string) => el<HTMLInputElement>(id)
+const link = (id: string, href: string) => { el<HTMLAnchorElement>(id).href = href }
+const short = (value: string) => `${value.slice(0, 8)}…${value.slice(-4)}`
+const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString()
+function amount(value: bigint) {
+  const [integer, fraction = ''] = formatUnits(value, 6).split('.')
+  return `${BigInt(integer!).toLocaleString()}.${fraction.padEnd(2, '0')}`
+}
+const currency = (value: bigint) => `${amount(value)} tUSD8`
+const issue = (error: unknown, fallback: string) => error instanceof BaseError ? error.shortMessage
+  : error instanceof Error ? error.message : fallback
+
+const params = new URLSearchParams(location.search)
+const pendingParam = params.get('pending')
+const parsedPending = pendingParam && /^\d{1,78}$/.test(pendingParam) ? BigInt(pendingParam) : undefined
+const focusId = parsedPending !== undefined && parsedPending < 1n << 256n ? parsedPending : undefined
+const vault = new Vault()
+const idleLimit = 300_000
+const hiddenLimit = 60_000
+let lastActive = Date.now()
+let hiddenAt = document.hidden ? Date.now() : undefined
+let lockTimer: ReturnType<typeof setTimeout>
+let lockVersion = 0
+let vaultBusy = false
+let vaultError = ''
+let busy = false
+
+type AccountData = Awaited<ReturnType<typeof readAccount>>
+type Pending = Awaited<ReturnType<typeof readPending>>
+type View = {
+  address: Address; focus?: bigint; history: History; account?: AccountData; pending: Pending[]
+  pendingError?: string; pendingRevision: number; historyErrors: { recent?: string; older?: string }; historyReady: boolean
+  syncing?: boolean; resync?: boolean; paging?: boolean; focused?: boolean; gas?: bigint; gasTx?: Hash
+}
+let view: View | undefined
+
+const readPending = async (address: Address, id: bigint, blockNumber: bigint) => ({
+  id, ...await client.readContract({ ...accountContract(address), functionName: 'pendingOf', args: [id], blockNumber }),
+})
+
+function openAccount(value: string, focus?: bigint) {
+  if (!isAddress(value, { strict: false })) {
+    text('account-message', 'Enter a valid account address.')
+    return
+  }
+  const address = getAddress(value)
+  localStorage.setItem('qb-account', address)
+  input('account').value = address
+  for (const id of ['account-panel', 'approvals-panel', 'activity-panel', 'technical', 'operation']) show(id, false)
+  text('account-message', 'Reading QDay Aevum…')
+  view = { address, focus, history: new History(address), pending: [], pendingRevision: 0, historyErrors: {}, historyReady: false }
+  renderVault()
+  void sync(view)
+}
+
+async function sync(current: View) {
+  if (current.syncing) {
+    current.resync = true
+    return
+  }
+  current.syncing = true
+  try {
+    const account = await readAccount(current.address)
+    current.account = account
+    if (view !== current) return
+    renderAccount(current, account)
+    const missing = current.pending.length < Number(account.pendingCount)
+    if (!current.historyErrors.older && (current.history.cursor === undefined || missing && current.history.cursor)) {
+      void loadOlder(current)
+    }
+    try {
+      await current.history.poll(account.blockNumber)
+      delete current.historyErrors.recent
+      current.historyReady = true
+    } catch {
+      current.historyErrors.recent = 'Could not refresh recent activity. Retrying shortly.'
+    }
+    await reconcile(current)
+  } catch {
+    if (view !== current) return
+    current.account = undefined
+    current.pendingRevision++
+    text('pending-message', 'Approval controls are paused until the account can refresh.')
+    el('pending-list').replaceChildren()
+    renderVault()
+    text('account-message', navigator.onLine
+      ? 'Could not read this account. Check the address or try again.'
+      : 'You’re offline. Reconnect to refresh this account.')
+  } finally {
+    current.syncing = false
+    if (current.resync && view === current) {
+      current.resync = false
+      void sync(current)
+    }
+  }
+}
+
+async function refreshPending(current: View) {
+  const account = current.account
+  if (!account || view !== current) return
+  const revision = ++current.pendingRevision
+  current.pendingError = undefined
+  try {
+    const resolved = new Set(current.history.events.flatMap((event) =>
+      event.kind === 'Approved' || event.kind === 'Declined' ? [event.id] : []))
+    const candidates = new Set(current.history.events.flatMap((event) =>
+      event.kind === 'Queued' && event.id !== undefined && !resolved.has(event.id) ? [event.id] : []))
+    if (current.focus !== undefined) candidates.add(current.focus)
+    const entries = await Promise.all([...candidates].map((id) => readPending(current.address, id, account.blockNumber)))
+    if (current.pendingRevision !== revision) return
+    current.pending = entries.filter((entry) => entry.status === 1)
+      .sort((a, b) => Number(b.id === current.focus) - Number(a.id === current.focus) || b.createdAt - a.createdAt)
+    if (current.pending.length < Number(account.pendingCount) && current.history.cursor) {
+      current.pendingError = 'Looking for queued payments in older activity. You can also load the next page below.'
+    } else if (current.pending.length < Number(account.pendingCount)) {
+      current.pendingError = 'Some queued payments could not be found in the available activity.'
+    } else if (current.focus !== undefined && !current.pending.some((entry) => entry.id === current.focus)) {
+      current.pendingError = 'The payment in this link is no longer waiting for approval.'
+    }
+  } catch {
+    if (current.pendingRevision !== revision) return
+    current.pending = []
+    current.pendingError = 'Could not read queued payments. Retrying shortly.'
+  }
+  if (view === current) renderPending(current)
+}
+
+async function reconcile(current: View) {
+  if (view !== current) return
+  renderActivity(current)
+  await refreshPending(current)
+  void fillActivityDetails(current)
+  void refreshGas(current)
+}
+
+async function loadOlder(current: View) {
+  if (current.paging) return
+  current.paging = true
+  renderActivity(current)
+  try {
+    await current.history.older()
+    current.historyReady = true
+    delete current.historyErrors.older
+  } catch {
+    current.historyErrors.older = 'Could not load older activity. Try again.'
+  } finally {
+    current.paging = false
+    await reconcile(current)
+  }
+}
+
+async function fillActivityDetails(current: View) {
+  await current.history.fillDetails()
+  if (view === current) renderActivity(current)
+}
+
+async function refreshGas(current: View) {
+  const approval = current.history.events.find((event) => event.kind === 'Approved')
+  if (!approval || approval.tx === current.gasTx) return
+  try {
+    const { gasUsed } = await client.getTransactionReceipt({ hash: approval.tx })
+    if (view !== current) return
+    current.gasTx = approval.tx
+    current.gas = gasUsed
+    text('gas', gasUsed.toLocaleString())
+  } catch {
+    if (view === current && !current.gas) text('gas', 'Unavailable')
+  }
+}
+
+function renderAccount(current: View, account: AccountData) {
+  const { allowance, spent, pendingCount, balance, status, owner, guardian } = account
+  text('account-message', `Aevum testnet · Block ${account.blockNumber.toLocaleString()}`)
+  text('balance', amount(balance))
+  text('agent-status', status)
+  el('agent-status').dataset.state = status
+  text('freeze-until', status === 'Frozen' ? `Until ${date(guardian.frozenUntil)}` : '')
+  text('spent', currency(spent))
+  el<HTMLMeterElement>('spent-meter').value = allowance.dailyCap ? Number(spent * 100n / allowance.dailyCap) : 0
+  text('daily', currency(allowance.dailyCap))
+  text('per-payment', currency(allowance.perPaymentCap))
+  text('expires', allowance.validUntil ? date(allowance.validUntil) : 'No expiry set')
+  text('pending-count', pendingCount.toString())
+  link('account-proof', `${explorer}/address/${current.address}`)
+  text('epoch', owner[2].toString())
+  text('used', `${owner[3]} of ${owner[4]}`)
+  text('gas', current.gas?.toLocaleString() ?? 'No approval found yet')
+  const factory = deployment.contracts.BrakeAccountFactory.address
+  for (const [id, addr] of [['verifier', owner[0]], ['factory', factory]] as const) {
+    text(id, short(addr))
+    el(id).title = addr
+    link(id, `${explorer}/address/${addr}`)
+  }
+  for (const id of ['account-panel', 'approvals-panel', 'activity-panel', 'technical']) show(id)
+  if (!current.historyReady) text('activity-message', 'Loading activity…')
+  renderVault()
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, value: string, className?: string) {
+  const element = document.createElement(tag)
+  element.textContent = value
+  if (className) element.className = className
+  return element
+}
+
+function txLink(tx: Hash) {
+  const anchor = node('a', 'View transaction ↗', 'text-link')
+  anchor.href = `${explorer}/tx/${tx}`
+  return anchor
+}
+
+function paymentAge(created: number, now: bigint) {
+  const age = Math.max(0, Number(now) - created)
+  if (age < 60) return 'Just now'
+  if (age < 3600) return `${Math.floor(age / 60)} min ago`
+  if (age < 86400) return `${Math.floor(age / 3600)} hr ago`
+  return `${Math.floor(age / 86400)} days ago`
+}
+
+function maySign(account: AccountData | undefined) {
+  return Boolean(account && vault.record?.ownerHash === account.owner[1] && vault.unlocked
+    && vault.frontier !== undefined && approvalsLeft(vault.frontier, account.bitmap))
+}
+
+function renderPending(current: View) {
+  const account = current.account
+  const list = el('pending-list')
+  if (!account) return
+  const { history } = current
+  text('pending-message', current.pendingError ?? (current.pending.length ? '' : account.pendingCount
+    ? 'Finding queued payments…' : 'No payments waiting for approval.'))
+  const focusedElement = document.activeElement instanceof HTMLButtonElement && list.contains(document.activeElement)
+    ? document.activeElement.id : undefined
+  list.replaceChildren(...current.pending.map((entry) => {
+    const reason = history.events.find((event) => event.kind === 'Queued' && event.id === entry.id)?.reason
+    const focused = current.focus === entry.id
+    const expired = account.now >= BigInt(entry.createdAt) + 604800n
+    const article = node('article', '', focused ? 'card focused' : 'card')
+    if (focused) article.id = 'focused-payment'
+    const heading = node('div', '', 'heading-row')
+    const chip = node('span', 'Queued', 'pill')
+    chip.dataset.state = 'Queued'
+    heading.append(node('h3', currency(entry.amount)), chip)
+    const shop = node('p', `Shop ${short(entry.payee)}`)
+    shop.title = entry.payee
+    article.append(heading, shop, node('p',
+      `${expired ? 'Approval expired' : reason ? `Queued because it was ${reason}` : 'Over a spending limit'} · ${paymentAge(entry.createdAt, account.now)}`,
+      'muted'))
+    const actions = node('div', '', 'actions')
+    const approve = node('button', 'Approve with vault key', 'button')
+    const decline = node('button', 'Decline', 'secondary')
+    approve.id = `approve-${entry.id}`
+    decline.id = `decline-${entry.id}`
+    approve.disabled = busy || expired || !maySign(account)
+    decline.disabled = busy || !maySign(account)
+    approve.onclick = () => void operate(current, 'Approve payment', encodeFunctionData({
+      abi: brakeAccountAbi, functionName: 'approvePending', args: [entry.id, entry.payee, entry.amount],
+    }), false)
+    decline.onclick = () => void operate(current, 'Decline payment', encodeFunctionData({
+      abi: brakeAccountAbi, functionName: 'declinePending', args: [entry.id],
+    }), false)
+    actions.append(approve, decline)
+    article.append(actions)
+    if (!maySign(account) && vault.record?.ownerHash === account.owner[1] && !vault.unlocked) {
+      article.append(node('p', 'Unlock your vault to respond.', 'muted'))
+    }
+    return article
+  }))
+  if (focusedElement) document.getElementById(focusedElement)?.focus({ preventScroll: true })
+  if (current.focus !== undefined && !current.focused && el('focused-payment')) {
+    current.focused = true
+    el('focused-payment').scrollIntoView({ block: 'center' })
+  }
+}
+
+function renderActivity(current: View) {
+  if (view !== current) return
+  const { history, historyErrors, historyReady, paging } = current
+  const problems = [historyErrors.recent, historyErrors.older].filter(Boolean)
+  text('activity-message', problems.join(' ') || (paging && !historyReady ? 'Loading activity…'
+    : history.events.length ? '' : historyReady ? 'No activity yet.' : 'Loading activity…'))
+  show('older', history.cursor !== null)
+  enable('older', !paging)
+  text('older', paging ? 'Loading…' : historyErrors.older ? 'Retry older activity' : 'Load older activity')
+  const queues = new Map(history.events.filter((event) => event.kind === 'Queued').map((event) => [event.id, event]))
+  const detail = (event: Activity) => event.amount !== undefined ? event : queues.get(event.id)
+  el('activity-list').replaceChildren(...history.events.map((event) => {
+    const item = node('li', '', 'card')
+    const heading = node('div', '', 'heading-row')
+    const chip = node('span', event.kind, 'pill')
+    chip.dataset.state = event.kind
+    heading.append(chip)
+    const payment = detail(event)
+    if (payment?.amount !== undefined) heading.append(node('strong', currency(payment.amount)))
+    item.append(heading)
+    if (payment?.payee) {
+      const shop = node('p', `Shop ${short(payment.payee)}`)
+      shop.title = payment.payee
+      item.append(shop)
+    }
+    if (event.reason) item.append(node('p', event.reason, 'muted'))
+    if (event.until) item.append(node('p', `Until ${date(event.until)}`, 'muted'))
+    const footer = node('div', '', 'heading-row muted')
+    footer.append(node('span', event.time === undefined ? `Block ${event.block.toLocaleString()}` : date(event.time)), txLink(event.tx))
+    item.append(footer)
+    return item
+  }))
+}
+
+function renderVault() {
+  const record = vault.record
+  const account = view?.account
+  show('vault-form', !vaultError && !vault.unlocked)
+  enable('vault-submit', !vaultBusy)
+  text('vault-submit', record ? 'Unlock vault' : 'Create vault key')
+  input('password').autocomplete = record ? 'current-password' : 'new-password'
+  input('password').minLength = record ? 1 : 12
+  show('confirm-label', !record)
+  input('confirm-password').required = !record
+  show('vault-state', Boolean(record))
+  text('vault-state', vault.unlocked ? 'Unlocked' : 'Locked')
+  show('lock', vault.unlocked)
+  show('backup', Boolean(record))
+  show('restore', !vaultError)
+  show('setup-values', Boolean(record))
+  text('owner-hash', record?.ownerHash ?? '')
+  const guardian = vault.guardian
+  show('guardian-row', Boolean(guardian))
+  text('guardian-address', guardian?.address ?? '')
+  const matches = record && account && record.ownerHash === account.owner[1]
+  text('vault-note', vaultError || (account && !matches
+    ? 'Read-only for this account. Its vault key is on another device or held outside this browser.'
+    : record && vault.frontier === undefined
+      ? 'Read-only backup. This browser has no record of approvals already signed with this key.'
+      : record ? 'Your vault locks after 5 minutes idle or 60 seconds in the background.'
+        : 'Create a vault key for post-quantum approvals. Use at least 12 characters for the password.'))
+  show('approval-count', Boolean(record && vault.frontier !== undefined))
+  if (record && vault.frontier !== undefined) {
+    const left = approvalsLeft(vault.frontier, matches ? account.bitmap : [0n, 0n, 0n, 0n])
+    text('approval-count', `${left.toLocaleString()} of 1,024 approvals left`)
+  }
+  show('safety', Boolean(account))
+  const guardianMatches = account && guardian && isAddressEqual(account.guardian.guardian, guardian.address)
+  text('guardian-note', guardianMatches ? 'Pause new agent payments for 24 hours.'
+    : 'The guardian key for this account is held outside this browser.')
+  show('freeze', Boolean(guardianMatches))
+  show('unfreeze', account?.status === 'Frozen' && Boolean(matches))
+  enable('freeze', !busy)
+  enable('unfreeze', !busy && maySign(account))
+  if (view && account) renderPending(view)
+}
+
+function lockVault() {
+  lockVersion++
+  vault.lock()
+  clearTimeout(lockTimer)
+  renderVault()
+}
+
+function lockExpired() {
+  const now = Date.now()
+  return now - lastActive >= idleLimit || (hiddenAt !== undefined && now - hiddenAt >= hiddenLimit)
+}
+
+function scheduleLock() {
+  clearTimeout(lockTimer)
+  if (!vault.unlocked && !vaultBusy) return
+  if (lockExpired()) {
+    lockVault()
+    text('vault-message', 'Vault locked.')
+    return
+  }
+  const deadline = Math.min(lastActive + idleLimit, hiddenAt === undefined ? Infinity : hiddenAt + hiddenLimit)
+  lockTimer = setTimeout(scheduleLock, Math.max(0, deadline - Date.now()))
+}
+
+function onActivity() {
+  if (lockExpired() && vault.unlocked) scheduleLock()
+  lastActive = Date.now()
+  scheduleLock()
+}
+
+async function vaultAction(action: (mayUnlock: () => boolean) => Promise<string>) {
+  if (vaultBusy) return
+  onActivity()
+  vaultBusy = true
+  scheduleLock()
+  const version = lockVersion
+  const mayUnlock = () => version === lockVersion && !lockExpired()
+  renderVault()
+  try {
+    text('vault-message', await action(mayUnlock))
+  } catch (error) {
+    text('vault-message', issue(error, 'Could not access the vault. Try again.'))
+  } finally {
+    input('password').value = input('confirm-password').value = input('backup-password').value = ''
+    show('key-progress', false)
+    vaultBusy = false
+    scheduleLock()
+    renderVault()
+  }
+}
+
+function operationStatus(message: string, done = false, tx?: Hash) {
+  show('operation')
+  text('operation-message', message)
+  show('dismiss', done)
+  show('operation-proof', Boolean(tx))
+  if (tx) link('operation-proof', `${explorer}/tx/${tx}`)
+}
+
+async function operate(current: View, label: string, data: Hex, guardianAction: boolean) {
+  if (busy || view !== current || !current.account) return
+  busy = true
+  const address = current.address
+  const version = lockVersion
+  const ownerHash = current.account.owner[1]
+  const expectedEpoch = current.account.owner[2]
+  const publicKey = vault.record?.publicKey
+  let reserved = false
+  let admitted = false
+  let tx: Hash | undefined
+  const checkLock = () => {
+    if (lockExpired() && vault.unlocked) scheduleLock()
+    if (!vault.unlocked || version !== lockVersion || view !== current) throw new Error('Unlock your vault and try again')
+  }
+  renderVault()
+  operationStatus(`${label} · Preparing…`)
+  try {
+    if (await client.getChainId() !== aevum.id) throw new Error('Unexpected network')
+    const common = {
+      client, data, submitter: { mode: 'bundler' as const, bundler },
+      onSubmitted: () => {
+        admitted = true
+        if (view === current) operationStatus(`${label} · Submitted. Waiting for confirmation…`)
+      },
+    }
+    const result = guardianAction ? await (async () => {
+      const guardian = vault.guardian
+      const onChain = await client.readContract({ ...accountContract(address), functionName: 'guardian' })
+      if (!guardian || !isAddressEqual(guardian.address, onChain.guardian) || view !== current) {
+        throw new Error('This browser does not hold the account’s guardian key')
+      }
+      return submitCall({ ...common, account: await toGuardianAccount({ client, address, guardian }) })
+    })() : await (async () => {
+      checkLock()
+      if (!publicKey || !maySign(current.account)) throw new Error('This browser cannot sign for this account')
+      const account = await toOwnerAccount({
+        client, address, publicKey,
+        signLms: (hash) => vault.sign(ownerHash, hash, async () => {
+          try {
+            const blockNumber = await client.getBlockNumber({ cacheTime: 0 })
+            const at = { ...accountContract(address), blockNumber }
+            const [owner, bitmap] = await Promise.all([
+              client.readContract({ ...at, functionName: 'ownerKey' }),
+              client.readContract({ ...at, functionName: 'leafBitmap' }),
+            ])
+            if (owner[1] !== ownerHash || owner[2] !== expectedEpoch) throw new Error('Owner key changed')
+            return bitmap
+          } catch {
+            throw new Error('Could not verify the current vault key and approvals on Aevum. Try again.')
+          }
+        }, checkLock, () => { reserved = true; renderVault() }),
+      })
+      return submitOwnerCall({ ...common, account })
+    })()
+    tx = result.transactionHash
+    if (!result.success) throw new Error('Aevum recorded the attempt, but the action failed.')
+    if (view === current) operationStatus(`${label} · Confirmed.`, true, tx)
+  } catch (error) {
+    if (view === current) {
+      const reason = issue(error, 'Could not complete this action.')
+      operationStatus(`${label} · ${reason} ${admitted && !tx ? 'Check activity before retrying. ' : 'Refresh and try again. '}${reserved
+        ? 'One approval was used. The next attempt will use a new approval.' : ''}`, true, tx)
+    }
+  } finally {
+    busy = false
+    if (view) {
+      renderVault()
+      void sync(view)
+    }
+  }
+}
+
+el('account-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const value = input('account').value.trim()
+  if (!isAddress(value, { strict: false })) {
+    text('account-message', 'Enter a valid account address.')
+    return
+  }
+  const query = new URLSearchParams({ account: getAddress(value) })
+  history.replaceState(null, '', `?${query}`)
+  openAccount(value)
+})
+el('vault-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const password = input('password').value
+  void vaultAction(async (mayUnlock) => {
+    if (vault.record) {
+      text('vault-message', 'Unlocking vault…')
+      await vault.unlock(password, mayUnlock)
+      return vault.unlocked ? 'Vault unlocked.' : 'Vault locked.'
+    }
+    if (password !== input('confirm-password').value) throw new Error('The passwords do not match')
+    show('key-progress')
+    const progress = el<HTMLProgressElement>('key-progress')
+    progress.value = 0
+    text('vault-message', 'Creating vault key…')
+    const elapsed = await vault.create(password, (done) => { progress.value = done }, mayUnlock)
+    return `Vault key created in ${Math.round(elapsed).toLocaleString()} ms. Download an encrypted backup below.`
+  })
+})
+el('restore-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const file = input('backup-file').files?.[0]
+  const password = input('backup-password').value
+  void vaultAction(async (mayUnlock) => {
+    if (file && file.size > 100_000) throw new Error('Invalid backup size')
+    const json = file ? await file.text() : el<HTMLTextAreaElement>('backup-text').value.trim()
+    await vault.restore(json, password, mayUnlock)
+    el<HTMLFormElement>('restore-form').reset()
+    el<HTMLDetailsElement>('restore').open = false
+    return 'Encrypted backup restored.'
+  })
+})
+el('backup').onclick = async () => {
+  try {
+    const backup = await vault.backup()
+    const href = URL.createObjectURL(new Blob([backup], { type: 'application/json' }))
+    const anchor = document.createElement('a')
+    anchor.href = href
+    anchor.download = 'quantum-brake-vault.json'
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(href), 1_000)
+  } catch (error) {
+    text('vault-message', issue(error, 'Could not download the backup'))
+  }
+}
+el('lock').onclick = () => { lockVault(); text('vault-message', 'Vault locked.') }
+el('dismiss').onclick = () => show('operation', false)
+el('freeze').onclick = () => {
+  if (view) void operate(view, 'Freeze spending', encodeFunctionData({
+    abi: brakeAccountAbi, functionName: 'freeze', args: [86_400],
+  }), true)
+}
+el('unfreeze').onclick = () => {
+  if (view) void operate(view, 'Unfreeze spending', encodeFunctionData({ abi: brakeAccountAbi, functionName: 'unfreeze' }), false)
+}
+el('older').onclick = () => { if (view) void loadOlder(view) }
+for (const event of ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'scroll']) {
+  window.addEventListener(event, onActivity, { passive: true })
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now()
+  else {
+    scheduleLock()
+    hiddenAt = undefined
+  }
+  scheduleLock()
+})
+setInterval(() => {
+  if (view && !document.hidden) {
+    void vault.refresh().catch(() => {})
+    void sync(view)
+  }
+}, 8_000)
+
+void vault.refresh().catch(() => {
+  vaultError = 'Your browser could not open vault storage. Account activity is still available.'
+}).finally(() => {
+  renderVault()
+  const address = params.get('account') ?? localStorage.getItem('qb-account') ?? purchase.account
+  input('account').value = address
+  openAccount(address, focusId)
+})
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/app/service-worker.js', { scope: '/app/' }).catch(() => {})
+}

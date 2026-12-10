@@ -2,7 +2,7 @@
   "id": "/app/",
   "name": "Quantum Brake",
   "short_name": "Quantum Brake",
-  "description": "View your AI agent’s spending allowance on QDay Aevum.",
+  "description": "Review your agent’s allowance and approve payments on QDay Aevum.",
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",

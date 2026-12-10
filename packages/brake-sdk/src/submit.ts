@@ -53,11 +53,13 @@ export async function submitCall({
   account,
   data,
   submitter,
+  onSubmitted,
 }: {
   client: PublicClient<Transport, Chain>
   account: LaneAccount
   data: Hex
   submitter: Submitter
+  onSubmitted?: (hash: Hash) => void
 }): Promise<SubmittedUserOperation> {
   const userOperation =
     submitter.mode === 'bundler'
@@ -68,13 +70,14 @@ export async function submitCall({
 
   const transactionHash =
     submitter.mode === 'bundler'
-      ? await sendThroughBundler(submitter.bundler, userOperation, hash)
+      ? await sendThroughBundler(submitter.bundler, userOperation, hash, onSubmitted)
       : await writeContract(submitter.relayer, {
           abi: entryPoint07Abi,
           address: entryPoint07Address,
           functionName: 'handleOps',
           args: [[toPackedUserOperation(userOperation)], submitter.relayer.account.address],
         })
+  if (submitter.mode === 'self') onSubmitted?.(transactionHash)
   const receipt = await waitForTransactionReceipt(client, { hash: transactionHash })
   if (receipt.status !== 'success') throw new Error(`handleOps transaction ${transactionHash} reverted`)
 
@@ -188,9 +191,12 @@ async function prepareForSelf(
   return { ...draft, preVerificationGas: 21_000n + calldataGas(handleOps) }
 }
 
-async function sendThroughBundler(bundler: BundlerClient, userOperation: UserOperation<'0.7'>, hash: Hash) {
+async function sendThroughBundler(
+  bundler: BundlerClient, userOperation: UserOperation<'0.7'>, hash: Hash, onSubmitted?: (hash: Hash) => void,
+) {
   const sent = await bundler.sendUserOperation({ ...userOperation, entryPointAddress: entryPoint07Address })
   if (sent !== hash) throw new Error(`the bundler returned userOpHash ${sent}, expected ${hash}`)
+  onSubmitted?.(hash)
   const { receipt } = await bundler.waitForUserOperationReceipt({ hash })
   return receipt.transactionHash
 }

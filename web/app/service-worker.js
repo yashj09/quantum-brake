@@ -1,6 +1,8 @@
-const cacheName = 'quantum-brake-wallet-v1'
-const appPath = '/app/'
-const shell = new Set([appPath, '/styles.css', '/favicon.svg', '/app/wallet.css', '/app/wallet.js'])
+const cacheName = 'quantum-brake-wallet-__BUILD_HASH__'
+const shell = new Set([
+  '/app/', '/styles.css', '/favicon.svg', '/app/wallet.css', '/app/wallet.js', '/app/key-worker.js',
+  '/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png',
+])
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll([...shell])))
