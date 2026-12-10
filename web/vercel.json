@@ -1,11 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "outputDirectory": "dist",
-  "trailingSlash": true,
-  "buildCommand": "pnpm build",
-  "functions": {
-    "api/sponsor.ts": { "maxDuration": 60 },
-    "api/agent.ts": { "maxDuration": 60 }
-  }
+  "builds": [
+    { "src": "package.json", "use": "@vercel/static-build" }
+  ]
 }

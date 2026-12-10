@@ -23,9 +23,13 @@ const transfer = {
 const requestReport = (extra = '', address: Address = account) =>
   new Request(`http://local.test/api/report?account=${address}&tier=basic${extra}`)
 
-function provider({ logs = [paid, transfer], pendingStatus = 2 } = {}) {
+function provider({ logs = [paid, transfer], pendingStatus = 2, staleReceipt = false } = {}) {
+  let reads = 0
   const client = {
-    getTransactionReceipt: async () => ({ status: 'success', logs, blockNumber: 456n }),
+    getTransactionReceipt: async () => {
+      if (++reads === 1 && staleReceipt) throw new Error('Receipt unavailable on this node')
+      return { status: 'success', logs, blockNumber: 456n }
+    },
     getBlock: async () => ({ number: 456n, timestamp: 12345678n, transactions: [tx], gasUsed: 50000n }),
     readContract: async ({ functionName }: { functionName: string }) => functionName === 'receiptOf'
       ? [2, 7n] : { status: pendingStatus },
@@ -63,6 +67,12 @@ test('paid transaction replay and ref-only lookup return the same settlement sna
   assert.equal(delivery.report.settlementBlock, '456')
   assert.deepEqual(await (await handler(requestReport(`&tx=${tx}`))).json(), delivery)
   assert.deepEqual(await (await handler(requestReport(`&ref=${ref}`))).json(), delivery)
+})
+
+test('report retries a transaction receipt that is still propagating', async () => {
+  const response = await provider({ staleReceipt: true })(requestReport(`&tx=${tx}`))
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).settlementTx, tx)
 })
 
 test('relay forwards only allowed single requests to a configured upstream and caps bodies', async () => {

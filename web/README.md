@@ -9,10 +9,11 @@
 | Framework Preset | Other |
 | Node.js version | 24.x |
 | Install Command | Automatic workspace installation from the pnpm lockfile |
-| Build Command | `pnpm build`, set in `vercel.json` |
-| Output Directory | `dist`, set in `vercel.json` |
+| Build Command and Output Directory | Managed by the explicit builder in `web/vercel.json`. No dashboard overrides are required. |
 
-The build copies the landing page and bundles the approval app and its worker into `dist`. Vercel compiles the TypeScript Node.js functions under `api/` and resolves their workspace dependencies. [Vercel workspace settings](https://vercel.com/docs/monorepos/monorepo-faq) · [Vercel Node.js functions](https://vercel.com/docs/functions/runtimes/node-js)
+From the linked repository root, deploy with `vercel deploy --prod`. The explicit static builder runs the `vercel-build` script and publishes `web/.vercel/output` using Build Output API v3. It copies `dist` into the static output and bundles each API with its workspace and npm dependencies into a standalone Node.js 24 module. The build checks that only Node built-ins remain external. [Vercel workspace settings](https://vercel.com/docs/monorepos/monorepo-faq) · [Build Output API](https://vercel.com/docs/build-output-api)
+
+Run `pnpm --filter @quantum-brake/web vercel-build` from the repository root to generate and check the same output locally. The normal `build` script produces `web/dist` for local development and the browser tests.
 
 | Variable | Secret | Purpose |
 | --- | --- | --- |
@@ -24,7 +25,7 @@ The build copies the landing page and bundles the approval app and its worker in
 | `SUBMIT_MODE` | No | Defaults to `bundler`. Set `self` to send scripted-agent operations through the relayer. Browser approvals and freeze still use the bundler relay. |
 | `RELAYER_PRIVATE_KEY` | Yes | Funded relayer for `SUBMIT_MODE=self`. Required only in that mode. |
 
-The app discovers available demo options through `GET /api/config/`. The sponsor and agent functions have a 60-second configured limit. The shopping trip makes three sequential requests, one per step, with a 15-second wait for each operation receipt. [Vercel function duration](https://vercel.com/docs/functions/configuring-functions/duration)
+The app discovers available demo options through `GET /api/config/`. The sponsor and agent functions have a 60-second configured limit. Each function uses a 49-second RPC deadline and waits up to 35 seconds for one receipt per request. [Vercel function duration](https://vercel.com/docs/functions/configuring-functions/duration)
 
 ### Demo sponsorship
 
@@ -32,9 +33,17 @@ A fresh visitor can create a vault key and guardian, open a sponsored account, t
 
 `POST /api/sponsor/` takes `{ ownerKeyHash, guardian }` and derives the account from the factory with a fixed salt and seven-day guardian freeze bound. The pot needs at least 0.06 tUSD8 and 0.02 tQDAY before new funding. Each account receives exactly 0.06 tUSD8 and a 0.003 tQDAY EntryPoint deposit, plus the sponsor pays normal transaction fees for creation, deposit, and transfer. [Measured UserOp gas](../docs/gas.md) totals about 1.82 million gas across three payments, approval, freeze and the estimated worst-case allowance. At a 1 gwei tip that is about 0.00182 tQDAY before margin for token checks and the next operation's prefund.
 
-Retries read creation and funding proofs from the most recent 1,000 blocks before writing. Retry interrupted funding within that window. Older accounts reopen with their existing balances. An instance limits requests per IP and across IPs, accepts at most 24 accounts for sponsorship, and serializes its own writes. Concurrent instances can contend for a sponsor nonce. The app offers a retry and the read-only demo.
+Each request broadcasts at most one transaction. A request returns HTTP 202 with `{ account, status: 'pending', step, transactions, retryAfterMs }` when a step is still confirming or another step remains. The browser shows the current step and confirmed transaction links, then polls after two seconds with a 165-second setup budget. **Try again** resumes setup with the same vault key and guardian. Successful setup returns HTTP 200 with `status: 'ready'`.
 
-`GET /api/agent/?account=<BrakeAccount>` returns the scripted agent's public address, merchant, and report prices in token base units. `POST /api/agent/` takes `{ account, step }` with `step` equal to `basic`, `stranger`, or `full`. The account must authorize the scripted agent on-chain. The client runs the steps in order. Each step has a deterministic payment reference, so retries reuse the recorded outcome.
+The sponsor reads creation, deposit and transfer proofs from the most recent 1,000 blocks before writing and waits for a mined step's proof before advancing. Older accounts reopen with their existing balances. Each instance serializes its writes and checks pending and snapshot nonces before broadcasting. The per-IP and global rate limits count new accounts and exempt confirmation polls. Each instance accepts up to 24 accounts for sponsorship.
+
+Sponsor and self-relay EOA transactions set a 1 gwei priority fee and a maximum fee of twice the base fee plus the priority fee. Aevum testnet rehearsals saw roughly 10–25 seconds between submission and inclusion even with a nominal block time near one second. The December 10 deposit took about 16 seconds from submission with the prior 19,993 wei tip. [Aevum inclusion evidence](../FEEDBACK.md#11-transaction-inclusion-time)
+
+### Hosted agent
+
+`GET /api/agent/?account=<BrakeAccount>` returns the scripted agent's public address, merchant and report prices in token base units. `POST /api/agent/` takes `{ account, step }` with `step` equal to `basic`, `stranger` or `full`. The account must authorize the scripted agent on-chain. The client runs the steps in order with a 165-second budget per step.
+
+A slow step returns HTTP 202 with the deterministic payment ref, its UserOperation hash and the polling delay. The browser displays **Waiting for the network…** and sends back the UserOperation hash on subsequent polls. Self-relay polls also send back the transaction hash. The server checks `receiptOf(ref)` before the submission receipt. Recorded outcomes replay by ref, and confirmation polls are exempt from the limit on new submissions.
 
 ## Local API
 
@@ -64,6 +73,8 @@ The Vault key panel creates an owner key in a Web Worker and shows the public ow
 
 The owner key and counter are encrypted with AES-256-GCM. A random data key encrypts the vault, and the password wraps that data key through a separate AES-GCM record derived with PBKDF2-SHA-256 at 600,000 iterations. Version 1 keeps the wrapping methods separate from the encrypted payload. Optional passkey unlock uses a platform WebAuthn credential for the app hostname and derives a second AES-GCM wrapping key from its PRF output via HKDF-SHA-256. The password remains available for unlock and backup restore. The browser holds the unlocked data key in memory until manual lock, five minutes without interaction, or 60 seconds in the background.
 
+Allowance, approval, decline, freeze and unfreeze operations display the UserOperation hash on submission and wait up to 90 seconds for a bundler receipt. After that the app keeps the hash in the tab and checks EntryPoint events as it refreshes the account. The account view refreshes the allowance, pending payments and freeze state directly from Aevum. A timeout never triggers another vault-key signature.
+
 The app coordinates owner signatures across same-origin tabs with Web Locks. It reads the current on-chain bitmap and commits the updated counter to IndexedDB before signing. A signature consumes its approval even if a bundler rejects the operation or the transaction never lands. To prevent reuse of a signature index from an older backup, the browser preserves its most recent write-ahead counter during restores. A backup restored on another browser or after clearing site data is read-only, because the chain cannot account for signatures that never landed. Use one browser profile and one origin for each signing key.
 
 ### Local fork rehearsal
@@ -90,7 +101,7 @@ RPC_URL=http://127.0.0.1:8545 pnpm --filter @quantum-brake/web dev:account "$OWN
 
 Open the app with the returned address and pending ID. The fixture requires a loopback Anvil RPC on chain 44005. It uses impersonation to seed an allowance without access to the browser's vault, then uses a real agent UserOperation to queue the first payment. The local relay exposes a bundler-shaped endpoint which submits signed browser UserOperations to EntryPoint on that fork. Explorer links use the Aevum explorer, so transactions mined only by the fork are visible through the local RPC.
 
-The browser rehearsal starts and stops its own Anvil instance and local relay. It needs network access to read Aevum fork state and a Playwright Chromium installation. Normal builds and unit tests run without an RPC, explorer, or browser.
+The browser rehearsal starts and stops its own Anvil instance and local relay. The onboarding fork mines on a 12-second interval after the fixture is funded. It needs network access to read Aevum fork state and a Playwright Chromium installation. Normal builds and unit tests run without an RPC, explorer, or browser.
 
 ```sh
 pnpm --filter @quantum-brake/web exec playwright install chromium
@@ -98,3 +109,11 @@ pnpm --filter @quantum-brake/web test:e2e
 ```
 
 The test writes screenshots to Playwright's results directory by default. Set `SCREENSHOT_DIR=../docs/media` to regenerate the repository screenshots, or add `--grep "phone onboarding"` to regenerate only the onboarding captures. Use `FORK_URL` or `FORK_BLOCK` to choose the fork source or pin a block in the browser rehearsal.
+
+### Live rehearsal
+
+From `web`, run the judge path against a deployment only when you intend to spend testnet gas and tUSD8 from the demo sponsor.
+
+```sh
+LIVE_ORIGIN=https://quantum-brake.vercel.app pnpm exec playwright test --config e2e/playwright.config.ts live-judge
+```

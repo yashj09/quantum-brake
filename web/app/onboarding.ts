@@ -1,5 +1,6 @@
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { getAddress, isAddress, parseUnits, zeroAddress, type Address, type Hash } from 'viem'
+import { api, ApiError, confirm } from './demo-api.ts'
 import { reasonText } from './activity.ts'
 import { explorer } from './network.ts'
 
@@ -16,6 +17,8 @@ type Choice = { sessionKey: Address; hosted: boolean }
 type Sponsorship = {
   account: Address; status: 'ready' | 'existing'; transactions: { created?: Hash; deposited?: Hash; funded?: Hash }
 }
+type SetupPending = Pick<Sponsorship, 'transactions'> & { step: keyof Sponsorship['transactions']; retryAfterMs: number }
+type AgentPending = { userOpHash?: Hash; transactionHash?: Hash; retryAfterMs: number }
 type Result = { outcome: 'Paid' | 'Blocked' | 'Queued'; ref: Hash; tx?: Hash; reason?: string; pendingId?: string }
 type Report = { settlementTx: Hash; report: {
   settlementBlock: string; blockTime: string; transactionsInBlock: number
@@ -42,16 +45,6 @@ function proof(tx: Hash, label: string) {
   link.href = `${explorer}/tx/${tx}`
   link.title = tx
   return link
-}
-
-async function api<T>(route: string, body?: object): Promise<T> {
-  const response = await fetch(`/api/${route}`, {
-    cache: 'no-store', signal: AbortSignal.timeout(55_000),
-    ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-  })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.reason ?? 'Could not confirm. Try again.')
-  return data as T
 }
 
 function cap(value: string) {
@@ -103,6 +96,8 @@ export class Onboarding {
   #allowance = false
   #results = new Map<Step, Result>()
   #delivered = new Set<Step>()
+  #approvalTx?: Hash
+  #proofs = new Set<Hash>()
 
   constructor(app: App, fallback: Address) {
     this.#app = app
@@ -195,10 +190,11 @@ export class Onboarding {
     this.#render()
   }
 
-  async approved(account: Address, id: bigint) {
+  async approved(account: Address, id: bigint, tx: Hash) {
     const full = this.#results.get('full')
     if (account !== this.#account || full?.pendingId !== id.toString()) return
     await this.#run('trip-message', async () => {
+      this.#approvalTx = tx
       await this.#deliver('full', full)
       this.#finishTrip()
     })
@@ -237,18 +233,32 @@ export class Onboarding {
 
   async #create() {
     if (!this.#key) return
-    text('try-message', 'Creating and funding your account…')
-    const result = await api<Sponsorship>('sponsor/', this.#key)
+    const progress = { created: 'Creating your account…', deposited: 'Adding gas…', funded: 'Sending demo funds…' }
+    text('try-message', progress.created)
+    let result: Sponsorship
+    try {
+      result = await confirm<Sponsorship, SetupPending>('sponsor/', this.#key, ({ step, transactions }) => {
+        text('try-message', progress[step])
+        this.#setupProofs(transactions)
+      })
+    } catch (error) {
+      text('try-sponsor', 'Try again')
+      throw error
+    }
     this.#account = result.account
     localStorage.setItem(resumeKey, result.account)
     this.#showAccount()
-    for (const [tx, label] of [
-      [result.transactions.created, 'Account created'],
-      [result.transactions.deposited, 'Gas deposited'],
-      [result.transactions.funded, 'tUSD8 funded'],
-    ] as const) if (tx) this.#addProof(tx, label)
+    this.#setupProofs(result.transactions)
     text('try-message', result.status === 'existing' ? 'Existing account opened. Check its balance before continuing.' : 'Account setup confirmed.')
     this.#app.open(result.account)
+  }
+
+  #setupProofs(transactions: Sponsorship['transactions']) {
+    for (const [tx, label] of [
+      [transactions.created, 'Account created'],
+      [transactions.deposited, 'Gas deposited'],
+      [transactions.funded, 'tUSD8 funded'],
+    ] as const) if (tx) this.#addProof(tx, label)
   }
 
   #showAccount() {
@@ -258,6 +268,8 @@ export class Onboarding {
   }
 
   #addProof(tx: Hash, label: string) {
+    if (this.#proofs.has(tx)) return
+    this.#proofs.add(tx)
     const item = node('li')
     item.append(proof(tx, label))
     el('try-proof').append(item)
@@ -288,18 +300,24 @@ export class Onboarding {
     if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('Enter an expiry between 1 and 365 days.')
     text('try-message', 'Waiting for your allowance approval to confirm…')
     const tx = await this.#app.allowance(this.#account, { sessionKey: this.#choice.sessionKey, perPaymentCap, dailyCap, days, shop: getAddress(shop) })
-    if (!tx) throw new Error('Allowance approval did not confirm. Check the operation status and try again.')
+    if (tx) this.allowanceConfirmed(this.#account, tx)
+    else text('try-message', 'See the operation status for your allowance.')
+  }
+
+  allowanceConfirmed(account: Address, tx: Hash) {
+    if (this.#account !== account || !this.#choice) return
     this.#allowance = true
     this.#addProof(tx, 'Allowance confirmed')
     text('try-message', this.#choice.hosted ? 'Allowance confirmed. Your demo agent can shop.' : 'Allowance confirmed. Start your MCP server to connect your agent.')
     if (!this.#choice.hosted) Onboarding.reset()
+    this.#render()
   }
 
   async #trip() {
     if (!this.#account) return
     for (const step of steps) {
       text('trip-message', { basic: 'Buying the basic report…', stranger: 'Trying an unfamiliar shop…', full: 'Requesting the full report…' }[step])
-      const result = this.#results.get(step) ?? await api<Result>('agent/', { account: this.#account, step })
+      const result = this.#results.get(step) ?? await this.#confirmStep(this.#account, step)
       this.#results.set(step, result)
       this.#renderResult(step, result)
       if (step !== 'stranger' && result.outcome === 'Paid') await this.#deliver(step, result)
@@ -316,6 +334,27 @@ export class Onboarding {
       this.#app.focus(this.#account, BigInt(full.pendingId))
     } else {
       this.#finishTrip()
+    }
+  }
+
+  async #confirmStep(account: Address, step: Step) {
+    const key = `qb-shopping/${account}/${step}`
+    const body = { account, step }
+    const saved = sessionStorage.getItem(key)
+    try {
+      const result = await confirm<Result, AgentPending>('agent/', saved ? { ...body, ...JSON.parse(saved) } : body, (pending) => {
+        text('trip-message', 'Waiting for the network…')
+        if (!pending.userOpHash) return
+        const submission = { userOpHash: pending.userOpHash, transactionHash: pending.transactionHash }
+        sessionStorage.setItem(key, JSON.stringify(submission))
+        return { ...body, ...submission }
+      })
+      sessionStorage.removeItem(key)
+      return result
+    } catch (error) {
+      text('try-run', 'Try again')
+      if (error instanceof ApiError && !error.retryable) sessionStorage.removeItem(key)
+      throw error
     }
   }
 
@@ -343,9 +382,13 @@ export class Onboarding {
   async #deliver(step: 'basic' | 'full', result: Result, waiting = false) {
     if (this.#delivered.has(step)) return true
     const query = new URLSearchParams({ account: this.#account!, tier: `demo-${step}`, ref: result.ref })
-    if (result.outcome === 'Paid' && result.tx) query.set('tx', result.tx)
+    const tx = step === 'full' && this.#approvalTx || (result.outcome === 'Paid' ? result.tx : undefined)
+    if (tx) query.set('tx', tx)
     try {
-      const { report, settlementTx } = await api<Report>(`report/?${query}`)
+      const { report, settlementTx } = await api<Report>(`report/?${query}`, undefined, {
+        onRetry: () => text('trip-message', 'Still confirming…'),
+        allowUnsettled: waiting && !tx,
+      })
       const reportElement = reportContents(step === 'basic' ? 'Basic report' : 'Full report', report)
       if (settlementTx !== result.tx) reportElement.append(proof(settlementTx, 'View settlement'))
       el(`trip-${step}`).append(reportElement)
@@ -360,7 +403,7 @@ export class Onboarding {
       }
       return true
     } catch (error) {
-      if (waiting && error instanceof Error && error.message === 'PaymentUnsettled') return false
+      if (waiting && !tx && error instanceof ApiError && error.message === 'PaymentUnsettled') return false
       throw new Error('The report could not be retrieved yet. Run the trip again to retry delivery.')
     }
   }

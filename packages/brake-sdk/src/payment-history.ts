@@ -31,11 +31,12 @@ type PaymentEventAbi = Extract<(typeof brakeAccountAbi)[number], { type: 'event'
 /** Best-effort lookup. The ledger records outcomes and queue IDs, while transaction hashes live in logs. */
 export async function findPaymentTransaction(
   client: Pick<PublicClient, 'getBlockNumber' | 'getLogs'>,
-  { account, ref, eventName = 'PaymentPaid', useExplorer = false }: {
+  { account, ref, eventName = 'PaymentPaid', useExplorer = false, signal }: {
     account: Address
     ref: Hash
     eventName?: PaymentEvent
     useExplorer?: boolean
+    signal?: AbortSignal
   },
 ): Promise<Hash | undefined> {
   try {
@@ -55,7 +56,8 @@ export async function findPaymentTransaction(
   const endpoint = new URL(`/api/v2/addresses/${account}/logs`, aevum.blockExplorers.default.url)
   try {
     for (let page = 0; page < 10; page++) {
-      const response = await fetch(endpoint, { signal: AbortSignal.timeout(3_000), redirect: 'error' })
+      const timeout = AbortSignal.timeout(3_000)
+      const response = await fetch(endpoint, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, redirect: 'error' })
       if (!response.ok) return
       const data = await response.json() as {
         items: { topics: (Hex | null)[]; data: Hex; transaction_hash: Hash }[]

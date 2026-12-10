@@ -31,3 +31,5 @@ __pycache__/
 
 # Browser rehearsal output
 web/test-results/
+
+/test-results/

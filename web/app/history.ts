@@ -66,8 +66,8 @@ export class History {
     this.cursor = page.next_page_params ?? null
   }
 
-  async poll(tip: bigint) {
-    if (this.#tip === tip) return
+  async poll(tip: bigint, force = false) {
+    if (!force && this.#tip === tip) return
     if (this.#tip !== undefined && this.#tip > tip) this.#tip = undefined
     // Overlap recent blocks to catch short reorgs and fill a possible indexing lag.
     let from = this.#tip === undefined ? (tip > 999n ? tip - 999n : 0n) : (this.#tip > 5n ? this.#tip - 5n : 0n)

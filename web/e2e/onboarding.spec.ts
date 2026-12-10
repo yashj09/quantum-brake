@@ -8,11 +8,11 @@ import { privateKeyToAccount } from 'viem/accounts'
 import { entryPoint07Abi, entryPoint07Address } from 'viem/account-abstraction'
 import { withFork } from './fork.ts'
 
-const timeout = { timeout: 45_000 }
+const timeout = { timeout: 75_000 }
 const password = 'browser onboarding rehearsal'
 
 test('phone onboarding sponsors, shops, delivers both reports and freezes on an Aevum fork', async ({ browser }, info) => {
-  test.setTimeout(210_000)
+  test.setTimeout(300_000)
   await withFork(true, async ({ rpcUrl, origin }) => {
     const chain = createPublicClient({ chain: aevum, transport: http(rpcUrl) })
     const phone = await browser.newContext({
@@ -53,7 +53,17 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       await page.getByRole('button', { name: 'Create vault key' }).click()
       await expect(page.locator('#vault-message')).toContainText('Vault key created', timeout)
       await screenshot('#try-setup', 'create')
+      const pendingSetup = page.waitForResponse((response) =>
+        response.url().endsWith('/api/sponsor/'), timeout)
       await page.getByRole('button', { name: 'Create my account' }).click()
+      const response = await pendingSetup
+      const pending = await response.json()
+      assert.equal(response.status(), 202, JSON.stringify(pending))
+      assert.equal(pending.status, 'pending')
+      assert.equal(pending.step, 'deposited')
+      assert.ok(pending.transactions.created)
+      await expect(page.locator('#try-message')).toHaveText('Adding gas…')
+      await expect(page.getByRole('link', { name: 'Account created' })).toBeVisible()
       await expect(page.locator('#try-message')).toHaveText('Account setup confirmed.', timeout)
       const account = await page.locator('#try-address').innerText() as Address
       const created = await txFromLink(page.getByRole('link', { name: 'Account created' }))
@@ -76,6 +86,8 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       const merchant = await page.getByLabel('Demo shop address').inputValue() as Address
       await screenshot('#try-allowance', 'allowance')
       await page.getByRole('button', { name: 'Set allowance with vault key' }).click()
+      await expect(page.locator('#operation-message')).toContainText('Submitted, waiting for the network…', timeout)
+      await expect(page.locator('#operation-hash')).toHaveText(/^0x[0-9a-f]{64}$/)
       const allowance = await operation('Set allowance')
       await expect(page.locator('#approval-count')).toHaveText('1,023 of 1,024 approvals left')
       await page.getByRole('button', { name: 'Dismiss' }).click()
@@ -109,8 +121,18 @@ test('phone onboarding sponsors, shops, delivers both reports and freezes on an 
       await page.getByRole('button', { name: 'Dismiss' }).click()
       await screenshot('#try-trip', 'reports')
 
+      // Hold the browser's receipt lookup; a reload should confirm the already-sent operation from chain logs.
+      await page.route('**/api/relay/', (route) => {
+        if (route.request().postDataJSON()?.method === 'eth_getUserOperationReceipt') {
+          return route.fulfill({ json: { jsonrpc: '2.0', result: null } })
+        }
+        return route.continue()
+      })
       await page.getByRole('button', { name: 'Freeze now' }).click()
+      await expect(page.locator('#operation-hash')).toHaveText(/^0x[0-9a-f]{64}$/, timeout)
+      await page.reload()
       const freeze = await operation('Freeze spending')
+      await page.unroute('**/api/relay/')
       await expect(page.locator('#agent-status')).toHaveText('Frozen', timeout)
       await expect(page.locator('#activity-list')).toContainText('Frozen', timeout)
       await expect(page.locator('#activity-list')).toContainText('Approved', timeout)

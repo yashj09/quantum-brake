@@ -1,4 +1,4 @@
-import { getAddress, isAddress, zeroAddress } from 'viem'
+import { getAddress, isAddress, zeroAddress, type Hash } from 'viem'
 
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -7,7 +7,7 @@ export function address(value: unknown) {
   if (typeof value === 'string' && isAddress(value) && value !== zeroAddress) return getAddress(value)
 }
 
-export async function objectBody(request: Request, keys: string[]) {
+export async function objectBody(request: Request, keys: string[], optional: string[] = []) {
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') return
   const reader = request.body?.getReader()
   if (!reader) return
@@ -24,7 +24,7 @@ export async function objectBody(request: Request, keys: string[]) {
     }
     const body: unknown = JSON.parse(text + decoder.decode())
     if (!body || typeof body !== 'object' || Array.isArray(body)) return
-    if (Object.keys(body).length === keys.length && keys.every((key) => Object.hasOwn(body, key))) {
+    if (keys.every((key) => Object.hasOwn(body, key)) && Object.keys(body).every((key) => keys.includes(key) || optional.includes(key))) {
       return body as Record<string, unknown>
     }
   } catch {
@@ -52,4 +52,8 @@ export function rateLimit(windowMs: number, maxPerKey: number, maxTotal: number)
     total++
     return true
   }
+}
+
+export function isHash(value: unknown): value is Hash {
+  return typeof value === 'string' && /^0x[0-9a-f]{64}$/i.test(value)
 }

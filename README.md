@@ -112,7 +112,22 @@ The [purchase record](deployments/purchase-44005.json) and [Spike B runbook](doc
 
 ### Verified source
 
-Run `pnpm verify:bytecode` to reproduce the [verification record](deployments/verification.md). The script compares local Foundry output against Aevum runtime bytecode, validates immutable values and checks the constructor data and CREATE2 addresses. The explorer's compiler list was empty during early testing and now returns versions. Sourcify's chain list still omits Aevum. See [QDay feedback](FEEDBACK.md#1-explorer-compiler-list).
+QDay's Blockscout explorer lists Solidity compiler versions as of December 2026. The explorer reports verified source for [LmsVerifier](https://explorer-test.qday.info/address/0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd?tab=contract), [BrakeAccountFactory](https://explorer-test.qday.info/address/0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13?tab=contract), and the [BrakeAccount demo instance](https://explorer-test.qday.info/address/0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f?tab=contract).
+
+From the repository root, use the Foundry settings in `contracts/foundry.toml`. Pass the encoded constructor arguments for the BrakeAccount instance because the factory assembled them in the instance's CREATE2 initcode.
+
+```sh
+forge verify-contract 0x27B2c4AE0F39D336dCC28a7c3B23b7446B1cc0cd src/LmsVerifier.sol:LmsVerifier \
+  --root contracts --verifier blockscout --verifier-url https://explorer-test.qday.info/api/ --chain 44005
+forge verify-contract 0x40F14b002fDA1A1b41D5b035e0e42E58408c2E13 src/BrakeAccountFactory.sol:BrakeAccountFactory \
+  --root contracts --verifier blockscout --verifier-url https://explorer-test.qday.info/api/ --chain 44005 \
+  --constructor-args 0x0000000000000000000000000000000071727de22e5e9d8baf0edac6f37da032000000000000000000000000456569838f1d43009a91eba4263147afd723348300000000000000000000000027b2c4ae0f39d336dcc28a7c3b23b7446b1cc0cd
+forge verify-contract 0xA2c6852A3a8FAd8668Fea52E7ff9EC25f13a347f src/BrakeAccount.sol:BrakeAccount \
+  --root contracts --verifier blockscout --verifier-url https://explorer-test.qday.info/api/ --chain 44005 \
+  --constructor-args 0x0000000000000000000000000000000071727de22e5e9d8baf0edac6f37da032000000000000000000000000456569838f1d43009a91eba4263147afd723348300000000000000000000000033014845047c61ccf1672b7f6766c5cc00999c0900000000000000000000000027b2c4ae0f39d336dcc28a7c3b23b7446b1cc0cd119379b0dad7ee814c5304e81ec364a142ea884efec47fc921e48d7cdc544aa500000000000000000000000033014845047c61ccf1672b7f6766c5cc00999c090000000000000000000000000000000000000000000000000000000000093a80
+```
+
+Run `pnpm verify:bytecode` for the independent [bytecode check](deployments/verification.md). It compares local Foundry output against Aevum runtime bytecode, validates immutable values and checks the constructor data and CREATE2 addresses. See [QDay feedback](FEEDBACK.md#1-explorer-compiler-list).
 
 | Contract | Runtime bytes from `eth_getCode` | Runtime and constructor |
 |---|---:|---|
@@ -223,7 +238,7 @@ See [gas measurements](docs/gas.md) for the test commands, calldata costs and th
 | Shanghai-level opcode support | Aevum rejects `TSTORE` and `MCOPY`. The [CI opcode gate](scripts/check-shanghai.sh) checks compiled constructor and runtime code. |
 | RPC log range | `eth_getLogs` rejects requests spanning more than 1,000 blocks. The app pages older history through Blockscout. |
 | Bundler fee | The SDK applies a 1 gwei minimum tip. The bundler's recommendation varies. The Aevum base fee was 7 wei in the December 10 read-only check. See [fee feedback](FEEDBACK.md#3-rpc-gas-price-and-bundler-tip). |
-| Source verification | The repository uses the reproducible bytecode check above. |
+| Source verification | All three live contracts have verified source on Blockscout and a reproducible bytecode check above. |
 | Token contract signatures | tUSD8 checks ERC-1271 by static call. The account answers from owner hash approvals in storage. |
 | Full contract per account | The [reference account creation receipt](https://explorer-test.qday.info/tx/0x5c9999deac222c2d2a62f4edc5a6bdf2b6daec0ca96d405b0a8fcff1ef5ceede) used 2,800,578 gas. |
 | Account scope | One session key per account and one payment token, tUSD8. |

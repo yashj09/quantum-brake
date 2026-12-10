@@ -75,6 +75,7 @@ summary + form { margin-top: .65rem; }
   background: var(--ink); color: var(--white); border-radius: .5rem;
   box-shadow: 0 .2rem 1rem #17284440; font-size: .875rem;
 }
+#operation-hash { overflow-wrap: anywhere; }
 #operation a { display: inline-block; margin: .35rem .55rem 0 0; font-weight: 700; }
 #dismiss { min-height: 36px; margin-top: .35rem; }
 .wallet-note { margin-top: 1rem; color: var(--muted); font-size: .875rem; }

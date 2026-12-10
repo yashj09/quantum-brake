@@ -28,12 +28,12 @@ export function demoConfig() {
   }
 }
 
-export function transport(url: string) {
-  return http(url, { timeout: 6_000, retryCount: 0, fetchOptions: { redirect: 'error' } })
+export function transport(url: string, signal?: AbortSignal, timeout = 6_000) {
+  return http(url, { timeout, retryCount: 0, fetchOptions: { redirect: 'error', signal } })
 }
 
-export const publicClient = (url: string) =>
-  createPublicClient({ chain: aevum, transport: transport(url), cacheTime: 0, pollingInterval: 800 })
+export const publicClient = (url: string, signal?: AbortSignal, timeout?: number) =>
+  createPublicClient({ chain: aevum, transport: transport(url, signal, timeout), cacheTime: 0, pollingInterval: 800 })
 
 export const tiers = {
   basic: { amount: 50_000n, item: 'aevum-health/v1/summary', blocks: 1 },

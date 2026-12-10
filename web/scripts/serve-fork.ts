@@ -24,7 +24,7 @@ const assets = new Set(['/app/', '/styles.css', '/favicon.svg', '/app/wallet.css
   '/app/service-worker.js', '/app/manifest.webmanifest', '/app/icon-192.png', '/app/icon-512.png',
   '/', '/receipt.js'])
 
-export async function serveFork(rpcUrl: string, enableDemo = false) {
+export async function serveFork(rpcUrl: string, enableDemo = false, { lagSponsorReads = false } = {}) {
   const { client, wallet, relayer, transport } = await localFork(rpcUrl)
   const transactions = new Map<Hash, Hash>()
   const localBundler = 'http://localhost/fixture-bundler'
@@ -100,11 +100,31 @@ export async function serveFork(rpcUrl: string, enableDemo = false) {
     await fork.setBalance({ address: sponsorSigner.address, value: parseEther('1') })
     await fork.setBalance({ address: agentRelayer.address, value: parseEther('1') })
     await mintOnFork({ rpcUrl, token: AEVUM_TUSD8, to: sponsorSigner.address, amount: 1_000_000n })
+    // The first read of a storage slot can wait on the archive RPC behind Anvil.
+    const sponsor = sponsorOnChain(rpcUrl, sponsorSigner, { rpcTimeout: 25_000 })
+    const { inspect } = sponsor
+    let lastReceiptBlock: bigint | undefined
+    let staleReads = 0
+    if (lagSponsorReads) {
+      sponsor.inspect = async (account, minBlock) => {
+        if (minBlock !== undefined) {
+          if (minBlock !== lastReceiptBlock) {
+            lastReceiptBlock = minBlock
+            staleReads = 2
+          }
+          if (staleReads > 0) {
+            staleReads--
+            return { exists: false, block: minBlock - 1n }
+          }
+        }
+        return inspect(account, minBlock)
+      }
+    }
     return {
       config: (request: Request) => configuration(request, {
         merchant: sponsorSigner.address, sponsorConfigured: true, agentConfigured: true,
       }),
-      sponsor: createSponsorHandler(sponsorOnChain(rpcUrl, sponsorSigner)),
+      sponsor: createSponsorHandler(sponsor),
       agent: createAgentHandler(agentOnChain(client, {
         mode: 'self', relayer: createWalletClient({ chain: aevum, account: agentRelayer, transport }),
       }), randomBytes(32).toString('hex'), sponsorSigner.address),

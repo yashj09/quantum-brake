@@ -44,43 +44,56 @@ export type SubmittedUserOperation = {
   actualGasCost: bigint
 }
 
-/**
- * Builds, signs and submits one UserOp that calls `data` on the account, and waits for it to land. `account` must be
- * the lane that BrakeAccount.laneOf assigns to the function in `data`, or validation fails with AA24.
- */
-export async function submitCall({
-  client,
-  account,
-  data,
-  submitter,
-  onSubmitted,
-  receiptTimeout,
-}: {
+type Call = {
   client: PublicClient<Transport, Chain>
   account: LaneAccount
   data: Hex
   submitter: Submitter
-  onSubmitted?: (hash: Hash) => void
-  receiptTimeout?: number
-}): Promise<SubmittedUserOperation> {
+}
+
+export type Submission = { userOpHash: Hash; transactionHash?: Hash }
+
+/** Signs and broadcasts one operation. Use the returned hash to check confirmation without signing again. */
+export async function sendCall({ client, account, data, submitter }: Call) {
   const userOperation =
     submitter.mode === 'bundler'
       ? await prepareForBundler(client, account, data, submitter.bundler)
       : await prepareForSelf(client, account, data, submitter.relayer.account.address)
   userOperation.signature = await account.signUserOperation(userOperation)
   const hash = userOpHash(client.chain.id, userOperation)
+  if (submitter.mode === 'bundler') {
+    const sent = await submitter.bundler.sendUserOperation({ ...userOperation, entryPointAddress: entryPoint07Address })
+    if (sent !== hash) throw new Error(`the bundler returned userOpHash ${sent}, expected ${hash}`)
+    return { userOperation, userOpHash: hash }
+  }
 
-  const transactionHash =
-    submitter.mode === 'bundler'
-      ? await sendThroughBundler(submitter.bundler, userOperation, hash, onSubmitted, receiptTimeout)
-      : await writeContract(submitter.relayer, {
-          abi: entryPoint07Abi,
-          address: entryPoint07Address,
-          functionName: 'handleOps',
-          args: [[toPackedUserOperation(userOperation)], submitter.relayer.account.address],
-        })
-  if (submitter.mode === 'self') onSubmitted?.(transactionHash)
-  const receipt = await waitForTransactionReceipt(client, { hash: transactionHash, timeout: receiptTimeout })
+  const transactionHash = await writeContract(submitter.relayer, {
+    abi: entryPoint07Abi,
+    address: entryPoint07Address,
+    functionName: 'handleOps',
+    args: [[toPackedUserOperation(userOperation)], submitter.relayer.account.address],
+    maxFeePerGas: userOperation.maxFeePerGas,
+    maxPriorityFeePerGas: userOperation.maxPriorityFeePerGas,
+  })
+  return { userOperation, userOpHash: hash, transactionHash }
+}
+
+/** Builds, signs, submits and confirms a call through the lane that BrakeAccount assigns to its calldata. */
+export async function submitCall({
+  onSubmitted,
+  receiptTimeout,
+  ...call
+}: Call & {
+  onSubmitted?: (hash: Hash) => void
+  receiptTimeout?: number
+}): Promise<SubmittedUserOperation> {
+  const { client, submitter } = call
+  const { userOperation, userOpHash: hash, transactionHash: sentTx } = await sendCall(call)
+  onSubmitted?.(sentTx ?? hash)
+  const receipt = submitter.mode === 'bundler'
+    ? (await submitter.bundler.waitForUserOperationReceipt({ hash, timeout: receiptTimeout })).receipt
+    : await waitForTransactionReceipt(client, { hash: sentTx!, timeout: receiptTimeout })
+  const transactionHash = receipt.transactionHash
   if (receipt.status !== 'success') throw new Error(`handleOps transaction ${transactionHash} reverted`)
 
   const event = parseEventLogs({ abi: entryPoint07Abi, eventName: 'UserOperationEvent', logs: receipt.logs }).find(
@@ -143,6 +156,7 @@ export async function submitPay({
   amount: bigint
   ref: Hash
   submitter: Submitter
+  onSubmitted?: (hash: Hash) => void
   receiptTimeout?: number
 }): Promise<SubmittedUserOperation & { payment: Payment | undefined }> {
   const data = encodeFunctionData({ abi: brakeAccountAbi, functionName: 'pay', args: [payee, amount, ref] })
@@ -192,17 +206,6 @@ async function prepareForSelf(
     args: [[toPackedUserOperation(draft)], beneficiary],
   })
   return { ...draft, preVerificationGas: 21_000n + calldataGas(handleOps) }
-}
-
-async function sendThroughBundler(
-  bundler: BundlerClient, userOperation: UserOperation<'0.7'>, hash: Hash, onSubmitted?: (hash: Hash) => void,
-  timeout?: number,
-) {
-  const sent = await bundler.sendUserOperation({ ...userOperation, entryPointAddress: entryPoint07Address })
-  if (sent !== hash) throw new Error(`the bundler returned userOpHash ${sent}, expected ${hash}`)
-  onSubmitted?.(hash)
-  const { receipt } = await bundler.waitForUserOperationReceipt({ hash, timeout })
-  return receipt.transactionHash
 }
 
 /** Calldata gas before EIP-7623, which Aevum's Shanghai EVM does not have: 16 per nonzero byte, 4 per zero byte. */

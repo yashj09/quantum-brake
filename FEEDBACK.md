@@ -6,7 +6,7 @@ Quantum Brake used Aevum RPC, Blockscout, tUSD8 and the QDay ERC-4337 bundler. T
 
 - **Observation.** The November 14 response contained an empty Solidity compiler list. **Rechecked.** The list now includes Solidity 0.8.28, the version used by this project.
 - **Reproduce.** Run `curl -fsS https://explorer-test.qday.info/api/v2/smart-contracts/verification/config | jq '.solidity_compiler_versions | length'`.
-- **Impact.** During the build, the empty picker prevented us from submitting Solidity verification through the explorer. The repository's [bytecode check](deployments/verification.md) independently matches the deployed contracts.
+- **Impact.** The empty picker blocked verification during the build. Blockscout now reports verified source for all three deployed contracts. For the factory-created BrakeAccount, provide the ABI-encoded constructor arguments explicitly. The repository documents both [explorer verification](README.md#verified-source) and the independent [bytecode check](deployments/verification.md).
 - **Suggestion.** Add a compiler-list health check and document Standard JSON Input verification for Foundry and CREATE2 deployments.
 
 ## 2. Chain registries
@@ -80,3 +80,10 @@ Quantum Brake used Aevum RPC, Blockscout, tUSD8 and the QDay ERC-4337 bundler. T
 - **Reproduce.** Set up the Python environment from the [LMS test-vector guide](packages/lms/README.md#test-vectors) and run `tools/vectors/.venv/bin/python -I tools/vectors/check_pyhsslms.py`.
 - **Impact.** The library can return a different result from a verifier that enforces RFC 8554 key encoding and type matching.
 - **Suggestion.** File the two fixtures with the upstream parser and use strict encodings in interoperability tests. [RFC 8554](https://www.rfc-editor.org/rfc/rfc8554)
+
+## 11. Transaction inclusion time
+
+- **Observation.** The December 10 Aevum testnet rehearsals showed roughly 10–25 seconds for EOA transaction inclusion despite a nominal block time of about one second. At 12:26:17 UTC, block 5,350,457 included [`createAccount`](https://explorer-test.qday.info/tx/0x2b9e5bcfc4770117236f6cfdd367f655b01ac330191ef4e5dd760d2f18ce100c). At 12:26:39 UTC, block 5,350,462 included [`depositTo`](https://explorer-test.qday.info/tx/0x7292729ee8c6e2757094a5390c22749cfbeab45c92e84d6dab29e598a623aee1), about 16 seconds after the app sent it. The two mining timestamps were 22 seconds apart. Block 5,350,461 was timestamped 12:26:22 UTC, 17 seconds before the deposit block. Based on the estimated submission time, the deposit landed in the first subsequent block. In the morning rehearsal the equivalent mining timestamps were 06:08:13 and 06:08:23 UTC.
+- **Fees.** Both afternoon sponsor transactions were EIP-1559 with a 20,001 wei fee cap and a 19,993 wei priority fee. Effective gas prices were 20,000 and 20,001 wei. Two legacy transactions in the preceding block paid 20,000 wei. A [legacy transaction in the deposit block](https://explorer-test.qday.info/tx/0xf6d95db5a49c388c9e812113402861b228279931970e3476d0d3132a74f59ad2) paid 1.2 gwei. A read-only RPC check returned 1 gwei for `eth_gasPrice`, 19,993 wei for `eth_maxPriorityFeePerGas`, and a 7 wei base fee. Explorer timestamps show mining times. We used the app logs to estimate submission time.
+- **Impact.** The old seven-second wait expired while the deposit was pending. Rapid retries exhausted their budget before the transaction mined. The app now polls across requests and sets a 1 gwei EOA tip floor. The size of any inclusion improvement from the fee change is unmeasured.
+- **Suggestion.** Publish expected inclusion times, fee guidance for EIP-1559 transactions, and any batching behavior clients should account for.

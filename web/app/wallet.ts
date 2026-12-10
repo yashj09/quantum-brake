@@ -3,6 +3,7 @@ import {
 } from '@quantum-brake/brake-sdk'
 import { BaseError, encodeFunctionData, getAddress, isAddress, isAddressEqual, formatUnits,
   type Address, type Hash, type Hex } from 'viem'
+import { entryPoint07Abi, entryPoint07Address } from 'viem/account-abstraction'
 import deployment from '../../deployments/44005.json' with { type: 'json' }
 import purchase from '../../deployments/purchase-44005.json' with { type: 'json' }
 import { type Activity } from './activity.ts'
@@ -46,9 +47,17 @@ let busy = false
 
 type AccountData = Awaited<ReturnType<typeof readAccount>>
 type Pending = Awaited<ReturnType<typeof readPending>>
+type Submitted = { label: string; hash: Hash; fromBlock: string; approvalId?: string }
+const submissionKey = (address: Address) => `qb-operation/${address}`
+
+function savedSubmission(address: Address): Submitted | undefined {
+  const saved = sessionStorage.getItem(submissionKey(address))
+  if (saved) return JSON.parse(saved) as Submitted
+}
 type View = {
   address: Address; focus?: bigint; history: History; account?: AccountData; pending: Pending[]
   pendingError?: string; pendingRevision: number; historyErrors: { recent?: string; older?: string }; historyReady: boolean
+  confirmedBlock?: bigint; refreshTimer?: ReturnType<typeof setTimeout>; repollHistory?: boolean
   syncing?: boolean; resync?: boolean; paging?: boolean; focused?: boolean; gas?: bigint; gasTx?: Hash
 }
 let view: View | undefined
@@ -88,7 +97,10 @@ function openAccount(value: string, focus?: bigint, save = true) {
   input('account').value = address
   for (const id of ['account-panel', 'approvals-panel', 'activity-panel', 'technical', 'operation']) show(id, false)
   text('account-message', 'Reading QDay Aevum…')
+  clearTimeout(view?.refreshTimer)
   view = { address, focus, history: new History(address), pending: [], pendingRevision: 0, historyErrors: {}, historyReady: false }
+  const pending = savedSubmission(address)
+  if (pending) showSubmitted(pending, true)
   renderVault()
   void sync(view)
 }
@@ -101,21 +113,28 @@ async function sync(current: View) {
   current.syncing = true
   try {
     const account = await readAccount(current.address)
-    current.account = account
     if (view !== current) return
+    if (current.confirmedBlock !== undefined && account.blockNumber < current.confirmedBlock) {
+      text('account-message', 'Refreshing confirmed activity…')
+      return
+    }
+    current.account = account
     renderAccount(current, account)
     const missing = current.pending.length < Number(account.pendingCount)
     if (!current.historyErrors.older && (current.history.cursor === undefined || missing && current.history.cursor)) {
       void loadOlder(current)
     }
     try {
-      await current.history.poll(account.blockNumber)
+      const repoll = current.repollHistory
+      current.repollHistory = false
+      await current.history.poll(account.blockNumber, repoll)
       delete current.historyErrors.recent
       current.historyReady = true
     } catch {
       current.historyErrors.recent = 'Could not refresh recent activity. Retrying shortly.'
     }
     await reconcile(current)
+    if (!busy) await reconcileSubmission(current)
   } catch {
     if (view !== current) return
     current.account = undefined
@@ -258,6 +277,10 @@ function paymentAge(created: number, now: bigint) {
   return `${Math.floor(age / 86400)} days ago`
 }
 
+function awaitingConfirmedBlock(current: View) {
+  return current.confirmedBlock !== undefined && (current.account?.blockNumber ?? -1n) < current.confirmedBlock
+}
+
 function maySign(account: AccountData | undefined) {
   return Boolean(account && vault.record?.ownerHash === account.owner[1] && vault.unlocked
     && vault.frontier !== undefined && approvalsLeft(vault.frontier, account.bitmap))
@@ -295,11 +318,11 @@ function renderPending(current: View) {
     const decline = node('button', 'Decline', 'secondary')
     approve.id = `approve-${entry.id}`
     decline.id = `decline-${entry.id}`
-    approve.disabled = busy || expired || !maySign(account)
-    decline.disabled = busy || !maySign(account)
+    approve.disabled = busy || awaitingConfirmedBlock(current) || expired || !maySign(account)
+    decline.disabled = busy || awaitingConfirmedBlock(current) || !maySign(account)
     approve.onclick = () => void operate(current, 'Approve payment', encodeFunctionData({
       abi: brakeAccountAbi, functionName: 'approvePending', args: [entry.id, entry.payee, entry.amount],
-    }), false).then((tx) => { if (tx) void onboarding.approved(current.address, entry.id) })
+    }), false, entry.id).then((tx) => { if (tx) void onboarding.approved(current.address, entry.id, tx) })
     decline.onclick = () => void operate(current, 'Decline payment', encodeFunctionData({
       abi: brakeAccountAbi, functionName: 'declinePending', args: [entry.id],
     }), false)
@@ -398,8 +421,9 @@ function renderVault() {
     : 'The guardian key for this account is held outside this browser.')
   show('freeze', Boolean(guardianMatches))
   show('unfreeze', account?.status === 'Frozen' && Boolean(matches))
-  enable('freeze', !busy)
-  enable('unfreeze', !busy && maySign(account))
+  const awaitingRefresh = view && awaitingConfirmedBlock(view)
+  enable('freeze', !busy && !awaitingRefresh)
+  enable('unfreeze', !busy && !awaitingRefresh && maySign(account))
   if (view && account) renderPending(view)
 }
 
@@ -455,24 +479,65 @@ async function vaultAction(action: (mayUnlock: () => boolean) => Promise<string>
   }
 }
 
-function operationStatus(message: string, done = false, tx?: Hash) {
+function operationStatus(message: string, done = false, tx?: Hash, hash?: Hash) {
   show('operation')
   text('operation-message', message)
   show('dismiss', done)
+  text('operation-hash', hash ?? '')
+  show('operation-hash', Boolean(hash))
   show('operation-proof', Boolean(tx))
   if (tx) link('operation-proof', `${explorer}/tx/${tx}`)
 }
 
-async function operate(current: View, label: string, data: Hex, guardianAction: boolean) {
-  if (busy || view !== current || !current.account) return
+function showSubmitted({ label, hash }: Submitted, done = false) {
+  operationStatus(`${label} · Submitted, waiting for the network…`, done, undefined, hash)
+}
+
+function showConfirmed(current: View, label: string, tx: Hash, block: bigint) {
+  current.confirmedBlock = block
+  operationStatus(`${label} · Confirmed.`, true, tx)
+  clearTimeout(current.refreshTimer)
+  current.refreshTimer = setTimeout(() => {
+    if (view !== current) return
+    current.repollHistory = true
+    void sync(current)
+  }, 1_200)
+}
+
+async function reconcileSubmission(current: View) {
+  const pending = savedSubmission(current.address)
+  if (!pending) return
+  const toBlock = current.account?.blockNumber
+  const submittedAt = BigInt(pending.fromBlock)
+  if (toBlock === undefined || toBlock < submittedAt) return
+  const [event] = await client.getContractEvents({
+    address: entryPoint07Address, abi: entryPoint07Abi, eventName: 'UserOperationEvent',
+    args: { userOpHash: pending.hash, sender: current.address }, strict: true,
+    fromBlock: toBlock - submittedAt > 999n ? toBlock - 999n : submittedAt, toBlock,
+  }).catch(() => [])
+  if (!event || view !== current || busy || savedSubmission(current.address)?.hash !== pending.hash) return
+  sessionStorage.removeItem(submissionKey(current.address))
+  const { transactionHash, blockNumber } = event
+  if (!event.args.success) {
+    operationStatus(`${pending.label} · Aevum recorded the attempt, but the action failed.`, true, transactionHash)
+    return
+  }
+  showConfirmed(current, pending.label, transactionHash, blockNumber)
+  if (pending.label === 'Set allowance') onboarding.allowanceConfirmed(current.address, transactionHash)
+  if (pending.approvalId) void onboarding.approved(current.address, BigInt(pending.approvalId), transactionHash)
+}
+
+async function operate(current: View, label: string, data: Hex, guardianAction: boolean, approvalId?: bigint) {
+  if (busy || view !== current || !current.account || awaitingConfirmedBlock(current)) return
   busy = true
   const address = current.address
   const version = lockVersion
   const ownerHash = current.account.owner[1]
   const expectedEpoch = current.account.owner[2]
+  const fromBlock = current.account.blockNumber.toString()
   const publicKey = vault.record?.publicKey
   let reserved = false
-  let admitted = false
+  let submitted: Submitted | undefined
   let tx: Hash | undefined
   const checkLock = () => {
     if (lockExpired() && vault.unlocked) scheduleLock()
@@ -484,9 +549,11 @@ async function operate(current: View, label: string, data: Hex, guardianAction: 
     if (await client.getChainId() !== aevum.id) throw new Error('Unexpected network')
     const common = {
       client, data, submitter: { mode: 'bundler' as const, bundler },
-      onSubmitted: () => {
-        admitted = true
-        if (view === current) operationStatus(`${label} · Submitted. Waiting for confirmation…`)
+      receiptTimeout: 90_000,
+      onSubmitted: (hash: Hash) => {
+        submitted = { label, hash, fromBlock, approvalId: approvalId?.toString() }
+        sessionStorage.setItem(submissionKey(address), JSON.stringify(submitted))
+        if (view === current) showSubmitted(submitted)
       },
     }
     const result = guardianAction ? await (async () => {
@@ -519,14 +586,19 @@ async function operate(current: View, label: string, data: Hex, guardianAction: 
       return submitOwnerCall({ ...common, account })
     })()
     tx = result.transactionHash
+    sessionStorage.removeItem(submissionKey(address))
     if (!result.success) throw new Error('Aevum recorded the attempt, but the action failed.')
-    if (view === current) operationStatus(`${label} · Confirmed.`, true, tx)
+    if (view === current) showConfirmed(current, label, tx, result.receipt.blockNumber)
     return tx
   } catch (error) {
     if (view === current) {
-      const reason = issue(error, 'Could not complete this action.')
-      operationStatus(`${label} · ${reason} ${admitted && !tx ? 'Check activity before retrying. ' : 'Refresh and try again. '}${reserved
-        ? 'One approval was used. The next attempt will use a new approval.' : ''}`, true, tx)
+      if (submitted && !tx) {
+        showSubmitted(submitted, true)
+      } else {
+        const reason = issue(error, 'Could not complete this action.')
+        operationStatus(`${label} · ${reason} Refresh and try again. ${reserved
+          ? 'One approval was used. The next attempt will use a new approval.' : ''}`, true, tx)
+      }
     }
   } finally {
     busy = false
@@ -615,6 +687,7 @@ el('start-over').onclick = async () => {
   await vaultAction(async () => {
     await vault.reset()
     Onboarding.reset()
+    if (view) sessionStorage.removeItem(submissionKey(view.address))
     localStorage.removeItem('qb-account')
     location.replace(location.pathname)
     return 'Local account data cleared.'

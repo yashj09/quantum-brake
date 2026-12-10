@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import {
   AEVUM_TUSD8, aevum, findPaymentTransaction, paymentRef, readPaymentReceipt, verifyPayment, type PaymentQuote,
 } from '@quantum-brake/brake-sdk'
@@ -45,7 +46,12 @@ export function createReportHandler(
       } else {
         txHash = requestedTx.toLowerCase()
       }
-      const payment = await verifyPayment(client, { ...order, ref, txHash })
+      const proof = { ...order, ref, txHash }
+      let payment = await verifyPayment(client, proof)
+      if (!payment.ok && payment.reason === 'ReceiptUnavailable') {
+        await delay(700)
+        payment = await verifyPayment(client, proof)
+      }
       if (!payment.ok) return json({ ...quote, reason: payment.reason }, 409)
 
       // Use the settlement block so retrying the same paid order returns the same report.

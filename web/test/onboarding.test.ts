@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { randomBytes } from 'node:crypto'
 import { parseEther, zeroAddress, zeroHash, type Address, type Hash } from 'viem'
 import { agentKey, createAgentHandler } from '../api/agent.ts'
-import { createSponsorHandler } from '../api/sponsor.ts'
+import { createSponsorHandler, sponsorOnChain } from '../api/sponsor.ts'
 import { aevum } from '@quantum-brake/brake-sdk'
 
 const account = '0x0000000000000000000000000000000000000001' as Address
@@ -14,7 +14,7 @@ const ownerKeyHash = hash('a')
 const post = (path: string, body: object) =>
   new Request(`http://localhost/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
-type Sponsor = Parameters<typeof createSponsorHandler>[0]
+type Sponsor = ReturnType<typeof sponsorOnChain>
 function sponsorMock(balance = { native: parseEther('1'), tokens: 60_000n }) {
   const writes: string[] = []
   const state: Awaited<ReturnType<Sponsor['inspect']>> = { exists: false, block: 1n }
@@ -27,8 +27,10 @@ function sponsorMock(balance = { native: parseEther('1'), tokens: 60_000n }) {
       const tx = hash(String(writes.push(step)))
       state.exists = true
       state[step] = tx
+      state.block++
       return tx
     },
+    confirm: async () => state.block,
   }
   return { state, client, writes }
 }
@@ -55,6 +57,8 @@ test('sponsor resumes partial funding across instances and repeated setup never 
     return originalWrite(step, ...args)
   }
   const request = () => post('sponsor', { ownerKeyHash, guardian })
+  assert.equal((await createSponsorHandler(client)(request())).status, 202)
+  assert.equal((await createSponsorHandler(client)(request())).status, 202)
   assert.equal((await createSponsorHandler(client)(request())).status, 503)
   assert.deepEqual(writes, ['created', 'deposited'])
   client.write = originalWrite
@@ -62,7 +66,10 @@ test('sponsor resumes partial funding across instances and repeated setup never 
   assert.deepEqual(await completed.json(), {
     account, status: 'ready', transactions: { created: hash('1'), deposited: hash('2'), funded: hash('3') },
   })
-  assert.equal((await createSponsorHandler(client)(request())).status, 200)
+  const replay = await createSponsorHandler(client)(request())
+  assert.deepEqual(await replay.json(), {
+    account, status: 'ready', transactions: { created: hash('1'), deposited: hash('2'), funded: hash('3') },
+  })
   delete state.created
   delete state.deposited
   delete state.funded
@@ -102,11 +109,14 @@ test('agent validates requests and opt-in before paying, then replays a determin
   const handle = createAgentHandler({
     allowance: async () => allowed ? signer.address : guardian,
     receipt: async (_, ref) => stored.get(ref),
-    pay: async (_, session, { ref, payee, amount }) => {
+    send: async (_, session, { payee, amount }) => {
       assert.equal(session.address, signer.address)
       assert.equal(payee, merchant)
       assert.equal(amount, 10_000n)
       calls++
+      return { userOpHash: hash('5') }
+    },
+    confirm: async (_, ref) => {
       const result = { outcome: 'Paid', tx: hash('4') } as const
       stored.set(ref, result)
       return result
@@ -128,4 +138,123 @@ test('agent validates requests and opt-in before paying, then replays a determin
   const replay = await pay('basic')
   assert.deepEqual(await replay.json(), { outcome: 'Paid', tx: hash('4'), ref: [...stored.keys()][0] })
   assert.equal(calls, 1)
+})
+
+test('sponsor waits for each receipt block and proof before writing the next step', async () => {
+  const { client, writes } = sponsorMock()
+  const { inspect } = client
+  let reads = 0
+  client.inspect = async (address, minBlock) => {
+    const snapshot = await inspect(address)
+    if (minBlock === undefined) return snapshot
+    assert.equal(minBlock, snapshot.block)
+    reads++
+    // Even a matching proof is insufficient if the response is behind the receipt block.
+    if (reads % 3 === 1) return { ...snapshot, block: snapshot.block - 1n }
+    if (reads % 3 === 2) return { exists: true, block: snapshot.block }
+    return snapshot
+  }
+  const handle = createSponsorHandler(client)
+  const request = () => post('sponsor', { ownerKeyHash, guardian })
+  assert.equal((await handle(request())).status, 202)
+  assert.equal((await handle(request())).status, 202)
+  const response = await handle(request())
+  assert.deepEqual(await response.json(), {
+    account, status: 'ready', transactions: { created: hash('1'), deposited: hash('2'), funded: hash('3') },
+  })
+  assert.equal(reads, 9)
+  assert.deepEqual(writes, ['created', 'deposited', 'funded'])
+})
+
+test('sponsor returns pending for an in-flight write and a receipt timeout, then resumes without charging polls', async () => {
+  const { client, state, writes } = sponsorMock()
+  const { write, confirm } = client
+  let firstWait = true
+  let mined = false
+  let waiting!: () => void
+  let release!: () => void
+  const started = new Promise<void>((resolve) => { waiting = resolve })
+  const held = new Promise<void>((resolve) => { release = resolve })
+  client.write = async (step, ...args) => {
+    if (step !== 'created') return write(step, ...args)
+    writes.push(step)
+    return hash('1')
+  }
+  client.confirm = async (tx, timeout) => {
+    assert.ok(timeout > 0 && timeout <= 35_000)
+    if (tx !== hash('1')) return confirm(tx, timeout)
+    if (firstWait) {
+      firstWait = false
+      waiting()
+      await held
+    }
+    return mined ? state.block : undefined
+  }
+  const handle = createSponsorHandler(client)
+  const request = () => post('sponsor', { ownerKeyHash, guardian })
+  const initial = handle(request())
+  await started
+  const pending = { account, status: 'pending', step: 'created', transactions: {}, retryAfterMs: 2_000 }
+  const concurrent = await handle(request())
+  assert.equal(concurrent.status, 202)
+  assert.deepEqual(await concurrent.json(), pending)
+  release()
+  const timedOut = await initial
+  assert.equal(timedOut.status, 202)
+  assert.deepEqual(await timedOut.json(), pending)
+  for (let i = 0; i < 15; i++) assert.equal((await handle(request())).status, 202)
+  assert.deepEqual(writes, ['created'])
+  mined = true
+  Object.assign(state, { exists: true, created: hash('1'), block: 2n })
+  assert.equal((await handle(request())).status, 202)
+  assert.equal((await handle(request())).status, 200)
+  assert.deepEqual(writes, ['created', 'deposited', 'funded'])
+})
+
+test('sponsor returns pending when the chain reports another sponsor nonce in flight', async () => {
+  const { client } = sponsorMock()
+  client.write = async () => undefined
+  client.confirm = async () => assert.fail('Cannot confirm without a hash')
+  const response = await createSponsorHandler(client)(post('sponsor', { ownerKeyHash, guardian }))
+  assert.equal(response.status, 202)
+  assert.equal((await response.json()).step, 'created')
+})
+
+test('agent resumes a pending UserOp on a fresh instance and checks the ledger before the bundler', async () => {
+  const master = randomBytes(32).toString('hex')
+  const signer = agentKey(master, account)
+  let sends = 0
+  let checks = 0
+  let paid = false
+  const result = { outcome: 'Paid', tx: hash('7') } as const
+  const agent = {
+    allowance: async () => signer.address,
+    receipt: async () => {
+      checks++
+      if (paid) return result
+    },
+    send: async () => {
+      sends++
+      return { userOpHash: hash('6') }
+    },
+    confirm: async (_: Address, __: Hash, submission: { userOpHash: Hash }, timeout?: number) => {
+      assert.equal(submission.userOpHash, hash('6'))
+      assert.ok(checks > 0)
+      if (checks === 1) assert.ok(timeout && timeout <= 35_000)
+      else assert.equal(timeout, undefined)
+      if (checks === 3) return result
+    },
+  }
+  const body = { account, step: 'basic' }
+  const initial = await createAgentHandler(agent, master, merchant)(post('agent', body))
+  assert.equal(initial.status, 202)
+  const { userOpHash, ref } = await initial.json()
+  assert.equal(userOpHash, hash('6'))
+  const handle = createAgentHandler(agent, master, merchant)
+  const request = () => post('agent', { ...body, userOpHash })
+  assert.equal((await handle(request())).status, 202)
+  assert.deepEqual(await (await handle(request())).json(), { ...result, ref })
+  paid = true
+  assert.deepEqual(await (await handle(request())).json(), { ...result, ref })
+  assert.equal(sends, 1)
 })

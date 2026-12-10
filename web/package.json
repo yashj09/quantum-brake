@@ -11,7 +11,8 @@
     "dev:account": "node scripts/dev-account.ts",
     "test:e2e": "pnpm build && playwright test --config=e2e/playwright.config.ts",
     "test": "tsc --noEmit && node --test test/*.test.ts",
-    "build": "node scripts/build-static.ts"
+    "build": "node scripts/build-static.ts",
+    "vercel-build": "pnpm build && node scripts/build-vercel.ts"
   },
   "dependencies": {
     "@quantum-brake/brake-sdk": "workspace:*",

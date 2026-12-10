@@ -21,7 +21,7 @@ export async function mintOnFork({
   amount: bigint
 }) {
   if (new URL(rpcUrl).hostname !== '127.0.0.1') throw new Error('mintOnFork requires the local rehearsal fork')
-  const transport = http(rpcUrl)
+  const transport = http(rpcUrl, { timeout: 30_000, retryCount: 0 })
   const clientVersion = await createPublicClient({ transport }).request({ method: 'web3_clientVersion' })
   if (!clientVersion.startsWith('anvil/')) throw new Error(`mintOnFork runs only on anvil, not on ${clientVersion}`)
   const fork = createTestClient({ mode: 'anvil', chain: aevum, transport })
